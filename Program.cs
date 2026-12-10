@@ -19,8 +19,7 @@ namespace EcommerceApi
             // Configuração de URL
             builder.WebHost.UseUrls("http://+:5000");
 
-            
-            var jwtKey = Environment.GetEnvironmentVariable("Jwt__JWT_KEY");
+            var jwtKey = builder.Configuration["Jwt:JWT_KEY"];
 
             // Montando a connection string para o MySQL
             var connectionString = builder.Configuration.GetConnectionString("AivenConnection");
@@ -81,12 +80,11 @@ namespace EcommerceApi
                     };
                 });
 
-            // Configuração de CORS para permitir acesso a todos os domínios
             builder.Services.AddCors(options =>
             {
-                options.AddPolicy("AllowAll", policy =>
+                options.AddPolicy("Frontend", policy =>
                 {
-                    policy.AllowAnyOrigin()
+                    policy.WithOrigins("https://front-ecommerce-vvp6.onrender.com")
                           .AllowAnyMethod()
                           .AllowAnyHeader();
                 });
@@ -117,8 +115,8 @@ namespace EcommerceApi
             }
 
             // Configuração de middlewares
-            app.UseCors("AllowAll");
             app.UseRouting();
+            app.UseCors("Frontend");
             app.UseAuthentication();
             app.UseAuthorization();
 
