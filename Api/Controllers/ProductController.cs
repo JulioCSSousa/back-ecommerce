@@ -1,4 +1,5 @@
 using EcommerceApi.Models.Dto.Products.Request;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -13,7 +14,7 @@ public class ProductController : Controller
         _unitOfWork = unitOfWork;
     }
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Admin")]
     [HttpPost]
     [HttpPost("~/api/admin/products")]
     public async Task<ActionResult> Create(ProductRequestDto model){
@@ -65,7 +66,7 @@ public class ProductController : Controller
         return Ok(productDto);
     }
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Admin")]
     [HttpGet("~/api/admin/products")]
     public async Task<ActionResult> GetAllForAdminAsync()
     {
@@ -128,7 +129,7 @@ public class ProductController : Controller
         return Ok(productDto);
     }
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Admin")]
     [HttpPut]
     [HttpPut("~/api/admin/products/{id:guid}")]
     public async Task<ActionResult> Update(Guid id, ProductRequestDto productDto){
@@ -174,7 +175,7 @@ public class ProductController : Controller
         return Ok();
     }
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Admin")]
     [HttpDelete]
     [HttpDelete("~/api/admin/products/{id:guid}")]
     public async Task<ActionResult> Delete(Guid id){
@@ -188,7 +189,7 @@ public class ProductController : Controller
         return Ok(product);
     }
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Admin")]
     [HttpPatch("~/api/admin/products/{id:guid}/activate")]
     public async Task<ActionResult> Activate(Guid id)
     {

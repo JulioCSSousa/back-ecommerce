@@ -84,7 +84,7 @@ namespace EcommerceApi
             {
                 options.AddPolicy("Frontend", policy =>
                 {
-                    policy.WithOrigins("https://front-ecommerce-vvp6.onrender.com")
+                    policy.AllowAnyOrigin()
                           .AllowAnyMethod()
                           .AllowAnyHeader();
                 });
