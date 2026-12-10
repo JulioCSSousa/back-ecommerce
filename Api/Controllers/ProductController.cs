@@ -142,7 +142,7 @@ public class ProductController : Controller
     [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Admin")]
     [HttpPut]
     [HttpPut("~/api/admin/products/{id:guid}")]
-    public async Task<ActionResult> Update(Guid id, ProductRequestDto productDto){
+    public async Task<ActionResult> Update(Guid id, [FromBody] ProductRequestDto productDto){
 
         if (String.IsNullOrEmpty(id.ToString())){
             return BadRequest("Product not exist");
@@ -190,7 +190,18 @@ public class ProductController : Controller
         }
 
         await _unitOfWork.ProductRepository.Update(dbproduct);
-        return Ok();
+        return Ok(new ProductDto
+        {
+            Id = dbproduct.Id,
+            Name = dbproduct.Name,
+            Price = dbproduct.Price,
+            Description = dbproduct.Description,
+            ImageUrl = dbproduct.ImageUrl,
+            Category = dbproduct.Category,
+            SaleType = dbproduct.SaleType,
+            AffiliateLink = dbproduct.AffiliateLink,
+            IsActive = dbproduct.IsActive
+        });
     }
 
     [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Admin")]

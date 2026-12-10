@@ -7,11 +7,11 @@ public class Product
     [Required(ErrorMessage="Name is Required")]
     [MaxLength(100)]
     public string Name { get; private set; } = "";
-    [MaxLength(300)]
+    [MaxLength(1000)]
     public string? Description { get; private set;} = "";
     [Required(ErrorMessage = "Price is Required")]
     public double Price { get; private set; } = 0;
-    [MaxLength(600)]
+    [MaxLength(1000)]
     public string? ImageUrl { get; private set; } = "";
     [MaxLength(60)]
     public string? Category { get; private set; }
