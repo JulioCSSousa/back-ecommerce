@@ -10,6 +10,18 @@ Acesse os endpoints no Swagger:
 
 - **Ambiente de produção:** [https://back-ecommerce-wl58.onrender.com/swagger/index.html]
 
+## Administração do catálogo
+
+O primeiro cadastro em `POST /api/accounts/register` cria a conta administrativa. Depois que uma conta existir, novos cadastros são bloqueados. Faça login em `POST /api/accounts/login` e envie o token retornado no cabeçalho `Authorization` usando o esquema Bearer para acessar as rotas administrativas:
+
+- `GET /api/admin/products` — lista todos os produtos, inclusive os desativados.
+- `POST /api/admin/products` — adiciona um produto.
+- `PUT /api/admin/products/{id}` — altera um produto; envie apenas os campos que deseja alterar.
+- `DELETE /api/admin/products/{id}` — desativa o produto sem removê-lo do banco.
+- `PATCH /api/admin/products/{id}/activate` — reativa um produto.
+
+As rotas públicas `GET /api/products` e `GET /api/products/categories/` retornam somente produtos ativos.
+
 # Payment Creation Flow
 
 Este fluxo descreve como criar um pagamento utilizando a API de Pix. Siga as etapas abaixo:

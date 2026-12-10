@@ -1,4 +1,5 @@
 using EcommerceApi.Models.Dto.Products.Request;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 [ApiController]
@@ -12,7 +13,9 @@ public class ProductController : Controller
         _unitOfWork = unitOfWork;
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPost]
+    [HttpPost("~/api/admin/products")]
     public async Task<ActionResult> Create(ProductRequestDto model){
         if (model == null){
             return NotFound();
@@ -22,16 +25,16 @@ public class ProductController : Controller
             return BadRequest("Null name is Invalid");
         }
 
-        if (model.Price < 0)
+        if (!model.Price.HasValue || model.Price < 0)
         {
-            return BadRequest("Negative Number is Invalid");
+            return BadRequest("A non-negative price is required");
         }
 
 
         var product = new Product(
         model.Name,
         model.Description,
-        model.Price,
+        model.Price.Value,
         model.ImageUrl,
         model.Category
         );
@@ -54,12 +57,33 @@ public class ProductController : Controller
                 Description = product.Description,
                 ImageUrl = product.ImageUrl,
                 Category = product.Category,
+                IsActive = product.IsActive
             });
             
         }
 
         return Ok(productDto);
     }
+
+    [Authorize(Roles = "Admin")]
+    [HttpGet("~/api/admin/products")]
+    public async Task<ActionResult> GetAllForAdminAsync()
+    {
+        var products = await _unitOfWork.ProductRepository.GetAllAsync();
+        var productDtos = products.Select(product => new ProductDto
+        {
+            Id = product.Id,
+            Name = product.Name,
+            Price = product.Price,
+            Description = product.Description,
+            ImageUrl = product.ImageUrl,
+            Category = product.Category,
+            IsActive = product.IsActive
+        });
+
+        return Ok(productDtos);
+    }
+
     [HttpGet("categories/")]
     public async Task<ActionResult> GetByCategoryAsync(string? txt){
         var products = await _unitOfWork.ProductRepository.GetByCategory(txt);
@@ -74,7 +98,7 @@ public class ProductController : Controller
                 Description = product.Description,
                 ImageUrl = product.ImageUrl,
                 Category = product.Category,
-                
+                IsActive = product.IsActive
             });
             
         }
@@ -89,7 +113,7 @@ public class ProductController : Controller
         }
 
         var product = await _unitOfWork.ProductRepository.GetByIdAsync(id);
-        if(product == null){
+        if(product == null || !product.IsActive){
             return NotFound("Id not Exists");
         }
         var productDto = new ProductDto{
@@ -98,13 +122,15 @@ public class ProductController : Controller
             Price = product.Price,
             Description = product.Description,
             ImageUrl = product.ImageUrl,
-            Category = product.Category
+            Category = product.Category,
+            IsActive = product.IsActive
         };
-        Console.WriteLine(productDto.Id);
         return Ok(productDto);
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPut]
+    [HttpPut("~/api/admin/products/{id:guid}")]
     public async Task<ActionResult> Update(Guid id, ProductRequestDto productDto){
 
         if (String.IsNullOrEmpty(id.ToString())){
@@ -123,13 +149,16 @@ public class ProductController : Controller
         {
             dbproduct.SetDescription(productDto.Description);
         }
-        try
+        if (productDto.Price.HasValue)
         {
-            dbproduct.SetPrice(productDto.Price);
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(ex);
+            try
+            {
+                dbproduct.SetPrice(productDto.Price.Value);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
         }
         
         if (!String.IsNullOrEmpty(productDto.ImageUrl))
@@ -145,13 +174,32 @@ public class ProductController : Controller
         return Ok();
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpDelete]
+    [HttpDelete("~/api/admin/products/{id:guid}")]
     public async Task<ActionResult> Delete(Guid id){
         var product = await _unitOfWork.ProductRepository.GetByIdAsync(id);
         if(product == null){
             return NotFound("Id not Found");
         }
-        await _unitOfWork.ProductRepository.Delete(product);
+
+        product.SetActive(false);
+        await _unitOfWork.ProductRepository.Update(product);
+        return Ok(product);
+    }
+
+    [Authorize(Roles = "Admin")]
+    [HttpPatch("~/api/admin/products/{id:guid}/activate")]
+    public async Task<ActionResult> Activate(Guid id)
+    {
+        var product = await _unitOfWork.ProductRepository.GetByIdAsync(id);
+        if (product == null)
+        {
+            return NotFound("Product not found");
+        }
+
+        product.SetActive(true);
+        await _unitOfWork.ProductRepository.Update(product);
         return Ok(product);
     }
 

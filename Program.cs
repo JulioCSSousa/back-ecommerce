@@ -19,17 +19,11 @@ namespace EcommerceApi
             // Configuração de URL
             builder.WebHost.UseUrls("http://+:5000");
 
-            // Carregar variáveis de ambiente
-            Env.Load();
-            var dbHost = Environment.GetEnvironmentVariable("DB_HOST");
-            var dbPort = Environment.GetEnvironmentVariable("DB_PORT");
-            var dbUser = Environment.GetEnvironmentVariable("DB_USER");
-            var dbPassword = Environment.GetEnvironmentVariable("DB_PASSWORD");
-            var dbName = Environment.GetEnvironmentVariable("DB");
+            
             var jwtKey = Environment.GetEnvironmentVariable("Jwt__JWT_KEY");
 
             // Montando a connection string para o MySQL
-            var connectionString = $"Server={dbHost};Port={dbPort};Database={dbName};User={dbUser};Password={dbPassword}";
+            var connectionString = builder.Configuration.GetConnectionString("AivenConnection");
 
             // Configuração do DbContext
             builder.Services.AddDbContext<AppDbContext>(options =>

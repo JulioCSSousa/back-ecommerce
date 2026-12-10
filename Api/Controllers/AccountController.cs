@@ -31,13 +31,12 @@ public class AccountController : Controller
     [HttpPost("register")]
     [AllowAnonymous]
     public async Task<IActionResult> Register(UserRegisterDto model)
-{
-    // Verifique se já existe um usuário
-    var usersExist = await _userManager.Users.AnyAsync();
-    
-    // Se não houver nenhum usuário, cria um com o papel Admin
-    if (!usersExist)
     {
+        if (await _userManager.Users.AnyAsync())
+        {
+            return Conflict("Registration is closed because an account already exists.");
+        }
+
         var user = new User(model.Name, model.Email, model.PhoneNumber)
         {
             UserName = model.Email,
@@ -50,10 +49,9 @@ public class AccountController : Controller
         {
             foreach (var error in result.Errors)
             {
-                if (error.Code == "PasswordTooShort")
-                    return BadRequest("Password is too short");
                 ModelState.AddModelError(string.Empty, error.Description);
             }
+
             return BadRequest(ModelState);
         }
 
@@ -63,46 +61,8 @@ public class AccountController : Controller
             return BadRequest("Failed to assign role to user.");
         }
 
-        return Ok("User created and assigned 'Admin' role.");
+        return Ok("Administrator account created.");
     }
-    else
-    {
-        // Verifique se o usuário já existe com o e-mail fornecido
-        var userExists = await _userManager.FindByEmailAsync(model.Email);
-        if (userExists != null)
-        {
-            return BadRequest("This user already exists");
-        }
-
-        // Cria o usuário com o papel Cliente
-        var newUser = new User(model.Name, model.Email, model.PhoneNumber)
-        {
-            UserName = model.Email,
-            Email = model.Email,
-            PhoneNumber = model.PhoneNumber
-        };
-
-        var result = await _userManager.CreateAsync(newUser, model.Password);
-        if (!result.Succeeded)
-        {
-            foreach (var error in result.Errors)
-            {
-                if (error.Code == "PasswordTooShort")
-                    return BadRequest("Password is too short");
-                ModelState.AddModelError(string.Empty, error.Description);
-            }
-            return BadRequest(ModelState);
-        }
-
-        var roleResult = await _userManager.AddToRoleAsync(newUser, "Cliente");
-        if (!roleResult.Succeeded)
-        {
-            return BadRequest("Failed to assign role to user.");
-        }
-
-        return Ok("User created and assigned 'Cliente' role.");
-    }
-}
 
 
 
@@ -111,7 +71,7 @@ public class AccountController : Controller
     public async Task<IActionResult> Login(UserLoginDto model, TokenService tokenService)
     {
         var user = await _userManager.FindByEmailAsync(model.Email);
-        if (user == null)
+        if (user == null || !await _userManager.IsInRoleAsync(user, "Admin"))
         {
             return Unauthorized("Invalid email or password");
         }

@@ -15,6 +15,7 @@ public class Product
     public string? ImageUrl { get; private set; } = "";
     [MaxLength(60)]
     public string? Category { get; private set; }
+    public bool IsActive { get; private set; } = true;
     // Construtor privado para Entity Framework
     private Product() { }
 
@@ -64,5 +65,10 @@ public class Product
     }
     public void SetCategory(string category){
         Category = category;
+    }
+
+    public void SetActive(bool isActive)
+    {
+        IsActive = isActive;
     }
 }

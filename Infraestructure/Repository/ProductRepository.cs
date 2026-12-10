@@ -26,15 +26,31 @@ public class ProductRepository : IProductRepository
         await _context.SaveChangesAsync();
     }
 
-    public async Task<IQueryable<Product>> GetAsync(string? txt)
+    public Task<IQueryable<Product>> GetAllAsync()
     {
-        var query = String.IsNullOrEmpty(txt) ? _context.Products.AsQueryable() : 
-        _context.Products.Where(p => p.Name.Contains(txt) 
-        || p.Description.Contains(txt));
-        return query;
+        return Task.FromResult<IQueryable<Product>>(_context.Products.AsQueryable());
     }
-    public async Task<IQueryable<Product>> GetByCategory(string? category){
-        return _context.Products.Where(p => p.Category.ToLower() == category.ToLower());
+
+    public Task<IQueryable<Product>> GetAsync(string? txt)
+    {
+        var query = _context.Products.Where(p => p.IsActive);
+        if (!string.IsNullOrEmpty(txt))
+        {
+            query = query.Where(p => p.Name.Contains(txt) || (p.Description != null && p.Description.Contains(txt)));
+        }
+
+        return Task.FromResult<IQueryable<Product>>(query);
+    }
+
+    public Task<IQueryable<Product>> GetByCategory(string? category)
+    {
+        if (string.IsNullOrWhiteSpace(category))
+        {
+            return Task.FromResult<IQueryable<Product>>(_context.Products.Where(p => false));
+        }
+
+        return Task.FromResult<IQueryable<Product>>(
+            _context.Products.Where(p => p.IsActive && p.Category != null && p.Category.ToLower() == category.ToLower()));
     }
 
     public async Task<Product> GetByIdAsync(Guid id)
