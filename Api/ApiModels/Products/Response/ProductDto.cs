@@ -7,6 +7,8 @@ public class ProductDto{
     public double Price { get; set; }
     public string? ImageUrl { get; set; }
     public string? Category { get; set; }
+    public string? SaleType { get; set; }
+    public string? AffiliateLink { get; set; }
     public bool IsActive { get; set; }
 
 }

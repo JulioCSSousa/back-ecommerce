@@ -15,6 +15,10 @@ public class Product
     public string? ImageUrl { get; private set; } = "";
     [MaxLength(60)]
     public string? Category { get; private set; }
+    [MaxLength(50)]
+    public string? SaleType { get; private set; }
+    [MaxLength(2048)]
+    public string? AffiliateLink { get; private set; }
     public bool IsActive { get; private set; } = true;
     // Construtor privado para Entity Framework
     private Product() { }
@@ -65,6 +69,16 @@ public class Product
     }
     public void SetCategory(string category){
         Category = category;
+    }
+
+    public void SetSaleType(string? saleType)
+    {
+        SaleType = saleType;
+    }
+
+    public void SetAffiliateLink(string? affiliateLink)
+    {
+        AffiliateLink = affiliateLink;
     }
 
     public void SetActive(bool isActive)

@@ -39,6 +39,8 @@ public class ProductController : Controller
         model.ImageUrl,
         model.Category
         );
+        product.SetSaleType(model.SaleType);
+        product.SetAffiliateLink(model.AffiliateLink);
 
         await _unitOfWork.ProductRepository.Create(product);
         return Ok(product);
@@ -58,6 +60,8 @@ public class ProductController : Controller
                 Description = product.Description,
                 ImageUrl = product.ImageUrl,
                 Category = product.Category,
+                SaleType = product.SaleType,
+                AffiliateLink = product.AffiliateLink,
                 IsActive = product.IsActive
             });
             
@@ -79,6 +83,8 @@ public class ProductController : Controller
             Description = product.Description,
             ImageUrl = product.ImageUrl,
             Category = product.Category,
+            SaleType = product.SaleType,
+            AffiliateLink = product.AffiliateLink,
             IsActive = product.IsActive
         });
 
@@ -99,6 +105,8 @@ public class ProductController : Controller
                 Description = product.Description,
                 ImageUrl = product.ImageUrl,
                 Category = product.Category,
+                SaleType = product.SaleType,
+                AffiliateLink = product.AffiliateLink,
                 IsActive = product.IsActive
             });
             
@@ -124,6 +132,8 @@ public class ProductController : Controller
             Description = product.Description,
             ImageUrl = product.ImageUrl,
             Category = product.Category,
+            SaleType = product.SaleType,
+            AffiliateLink = product.AffiliateLink,
             IsActive = product.IsActive
         };
         return Ok(productDto);
@@ -169,6 +179,14 @@ public class ProductController : Controller
         if (!String.IsNullOrEmpty(productDto.Category))
         {
             dbproduct.SetCategory(productDto.Category);
+        }
+        if (productDto.SaleType != null)
+        {
+            dbproduct.SetSaleType(productDto.SaleType);
+        }
+        if (productDto.AffiliateLink != null)
+        {
+            dbproduct.SetAffiliateLink(productDto.AffiliateLink);
         }
 
         await _unitOfWork.ProductRepository.Update(dbproduct);
