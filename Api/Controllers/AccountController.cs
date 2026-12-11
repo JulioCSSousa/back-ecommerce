@@ -32,11 +32,7 @@ public class AccountController : Controller
     [AllowAnonymous]
     public async Task<IActionResult> Register(UserRegisterDto model)
     {
-        if (await _userManager.Users.AnyAsync())
-        {
-            return Conflict("Registration is closed because an account already exists.");
-        }
-
+        var isFirstAccount = !await _userManager.Users.AnyAsync();
         var user = new User(model.Name, model.Email, model.PhoneNumber)
         {
             UserName = model.Email,
@@ -55,13 +51,16 @@ public class AccountController : Controller
             return BadRequest(ModelState);
         }
 
-        var roleResult = await _userManager.AddToRoleAsync(user, "Admin");
+        var role = isFirstAccount ? "Admin" : "Cliente";
+        var roleResult = await _userManager.AddToRoleAsync(user, role);
         if (!roleResult.Succeeded)
         {
-            return BadRequest("Failed to assign role to user.");
+            return BadRequest($"Failed to assign '{role}' role to user.");
         }
 
-        return Ok("Administrator account created.");
+        return Ok(isFirstAccount
+            ? "Administrator account created."
+            : "Customer account created.");
     }
 
 
@@ -71,7 +70,7 @@ public class AccountController : Controller
     public async Task<IActionResult> Login(UserLoginDto model, TokenService tokenService)
     {
         var user = await _userManager.FindByEmailAsync(model.Email);
-        if (user == null || !await _userManager.IsInRoleAsync(user, "Admin"))
+        if (user == null)
         {
             return Unauthorized("Invalid email or password");
         }
