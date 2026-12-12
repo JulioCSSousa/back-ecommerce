@@ -43,6 +43,7 @@ public class ProductController : Controller
         product.SetAffiliateLink(model.AffiliateLink);
 
         await _unitOfWork.ProductRepository.Create(product);
+        await _unitOfWork.CommitAsync();
         return Ok(product);
 
     }
@@ -190,6 +191,7 @@ public class ProductController : Controller
         }
 
         await _unitOfWork.ProductRepository.Update(dbproduct);
+        await _unitOfWork.CommitAsync();
         return Ok(new ProductDto
         {
             Id = dbproduct.Id,
@@ -215,6 +217,7 @@ public class ProductController : Controller
 
         product.SetActive(false);
         await _unitOfWork.ProductRepository.Update(product);
+        await _unitOfWork.CommitAsync();
         return Ok(product);
     }
 
@@ -230,6 +233,7 @@ public class ProductController : Controller
 
         product.SetActive(true);
         await _unitOfWork.ProductRepository.Update(product);
+        await _unitOfWork.CommitAsync();
         return Ok(product);
     }
 
