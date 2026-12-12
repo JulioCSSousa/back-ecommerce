@@ -6,6 +6,10 @@ using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using DotNetEnv;
 using Microsoft.AspNetCore.DataProtection;
+using EcommerceApi.Application.Services.OrderServices;
+using EcommerceApi.Infraestructure.Interfaces;
+using EcommerceApi.Infraestructure.Repository;
+using Microsoft.OpenApi.Models;
 
 namespace EcommerceApi
 {
@@ -21,8 +25,17 @@ namespace EcommerceApi
 
             var jwtKey = builder.Configuration["Jwt:JWT_KEY"];
 
-            // Montando a connection string para o MySQL
-            var connectionString = builder.Configuration.GetConnectionString("AivenConnection");
+            // Seleciona o banco conforme o ambiente da aplicação.
+            var connectionStringName = builder.Environment.IsDevelopment()
+                ? "LocalConnection"
+                : builder.Environment.IsProduction()
+                    ? "AivenConnection"
+                    : throw new InvalidOperationException(
+                        $"Não há connection string configurada para o ambiente '{builder.Environment.EnvironmentName}'.");
+
+            var connectionString = builder.Configuration.GetConnectionString(connectionStringName)
+                ?? throw new InvalidOperationException(
+                    $"A connection string '{connectionStringName}' não foi configurada.");
 
             // Configuração do DbContext
             builder.Services.AddDbContext<AppDbContext>(options =>
@@ -31,10 +44,38 @@ namespace EcommerceApi
             // Serviços básicos da API
             builder.Services.AddControllers();
             builder.Services.AddEndpointsApiExplorer();
-            builder.Services.AddSwaggerGen();
+            builder.Services.AddSwaggerGen(options =>
+            {
+                options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+                {
+                    Name = "Authorization",
+                    Type = SecuritySchemeType.Http,
+                    Scheme = "bearer",
+                    BearerFormat = "JWT",
+                    In = ParameterLocation.Header,
+                    Description = "Cole aqui o JWT obtido no login."
+                });
+
+                options.AddSecurityRequirement(new OpenApiSecurityRequirement
+                {
+                    {
+                        new OpenApiSecurityScheme
+                        {
+                            Reference = new OpenApiReference
+                            {
+                                Type = ReferenceType.SecurityScheme,
+                                Id = "Bearer"
+                            }
+                        },
+                        Array.Empty<string>()
+                    }
+                });
+            });
 
             // Injeção de dependências de Repositórios e Serviços
             builder.Services.AddScoped<IProductRepository, ProductRepository>();
+            builder.Services.AddScoped<IOrderRepository, OrderRepository>();
+            builder.Services.AddScoped<IOrderService, OrderService>();
             builder.Services.AddScoped<IProductService, ProductService>();
             builder.Services.AddScoped<TokenService>();
             builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
@@ -70,12 +111,15 @@ namespace EcommerceApi
 
                     options.RequireHttpsMetadata = true;
                     options.SaveToken = true;
+                    options.MapInboundClaims = false;
                     options.TokenValidationParameters = new TokenValidationParameters
                     {
                         ValidateIssuerSigningKey = true,
                         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
                         ValidateIssuer = false,
                         ValidateAudience = false,
+                        NameClaimType = "sub",
+                        RoleClaimType = "role",
                         ClockSkew = TimeSpan.Zero
                     };
                 });
@@ -99,6 +143,7 @@ namespace EcommerceApi
             {
                 var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
                 await RoleInitializer.SeedRolesAsync(roleManager);
+                await SeedInitialAdminAsync(scope.ServiceProvider, builder.Configuration);
             }
 
             // Configurar o pipeline HTTP
@@ -125,6 +170,51 @@ namespace EcommerceApi
 
             // Rodar a aplicação
             app.Run();
+        }
+
+        private static async Task SeedInitialAdminAsync(IServiceProvider services, IConfiguration configuration)
+        {
+            var email = configuration["InitialAdmin:Email"];
+            var password = configuration["InitialAdmin:Password"];
+            var name = configuration["InitialAdmin:Name"];
+
+            if (string.IsNullOrWhiteSpace(email) && string.IsNullOrWhiteSpace(password))
+            {
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
+            {
+                throw new InvalidOperationException("InitialAdmin:Email and InitialAdmin:Password must both be configured.");
+            }
+
+            var userManager = services.GetRequiredService<UserManager<User>>();
+            var admin = await userManager.FindByEmailAsync(email);
+            if (admin == null)
+            {
+                admin = new User(string.IsNullOrWhiteSpace(name) ? email : name, email, string.Empty)
+                {
+                    UserName = email,
+                    Email = email
+                };
+
+                var createResult = await userManager.CreateAsync(admin, password);
+                if (!createResult.Succeeded)
+                {
+                    var errors = string.Join("; ", createResult.Errors.Select(error => error.Description));
+                    throw new InvalidOperationException($"Failed to create the initial administrator: {errors}");
+                }
+            }
+
+            if (!await userManager.IsInRoleAsync(admin, "Admin"))
+            {
+                var roleResult = await userManager.AddToRoleAsync(admin, "Admin");
+                if (!roleResult.Succeeded)
+                {
+                    var errors = string.Join("; ", roleResult.Errors.Select(error => error.Description));
+                    throw new InvalidOperationException($"Failed to assign the initial administrator role: {errors}");
+                }
+            }
         }
     }
 }
