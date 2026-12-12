@@ -21,6 +21,7 @@ public class Product
     public string? AffiliateLink { get; private set; }
     public bool IsActive { get; private set; } = true;
     // Construtor privado para Entity Framework
+    public int Stock { get; set; }
     private Product() { }
 
     // Construtor principal

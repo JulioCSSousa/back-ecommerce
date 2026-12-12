@@ -1,4 +1,5 @@
 ﻿using appointmentApp.Models.Entities;
+using EcommerceApi.Domain.Models.Entities;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,5 +9,20 @@ using Microsoft.EntityFrameworkCore;
 
         // Adicione os DbSets para suas tabelas
         public DbSet<Product> Products { get; set; }
+        public DbSet<Order> Orders { get; set; }
+        public DbSet<OrderItem> OrderItems { get; set; }
 
-    }
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+
+            modelBuilder.Entity<Order>()
+                .HasIndex(order => new { order.UserId, order.IdempotencyKey })
+                .IsUnique();
+
+            modelBuilder.Entity<OrderItem>()
+                .Property(item => item.ProductId)
+                .IsRequired();
+        }
+
+}
