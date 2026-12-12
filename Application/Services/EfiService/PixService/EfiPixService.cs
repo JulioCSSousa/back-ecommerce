@@ -2,7 +2,7 @@ using System.Text;
 using System.Text.Json;
 
 
-    public class EfiPixService
+    public class EfiPixService : IDisposable
 {
     private readonly HttpClient _httpClient;
     private readonly string _apiUrl = "https://pix.api.efipay.com.br/v2/cob";
@@ -11,6 +11,11 @@ using System.Text.Json;
     {
         // Usando o método reutilizável para criar o HttpClient
         _httpClient = EfiAuthService.CreateHttpClient(accessToken);
+    }
+
+    public void Dispose()
+    {
+        _httpClient.Dispose();
     }
 
     public async Task<string> CreatePixChargeAsync(

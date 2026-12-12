@@ -1,14 +1,18 @@
 using appointmentApp.Models.Entities;
+using EcommerceApi.Api.ApiModels.UserDto.Request;
 using EcommerceApi.Models.Dto.UserDto.Request;
 using EcommerceApi.Models.Dto.UserDto.Response;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using EcommerceApi.Api.ApiModels.UserDto.Response;
 
 [ApiController]
 [Route("api/accounts")]
-
+[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
 public class AccountController : Controller
 {
     private readonly UserManager<User> _userManager;
@@ -32,7 +36,6 @@ public class AccountController : Controller
     [AllowAnonymous]
     public async Task<IActionResult> Register(UserRegisterDto model)
     {
-        var isFirstAccount = !await _userManager.Users.AnyAsync();
         var user = new User(model.Name, model.Email, model.PhoneNumber)
         {
             UserName = model.Email,
@@ -51,16 +54,14 @@ public class AccountController : Controller
             return BadRequest(ModelState);
         }
 
-        var role = isFirstAccount ? "Admin" : "Cliente";
-        var roleResult = await _userManager.AddToRoleAsync(user, role);
+        var roleResult = await _userManager.AddToRoleAsync(user, "Cliente");
         if (!roleResult.Succeeded)
         {
-            return BadRequest($"Failed to assign '{role}' role to user.");
+            await _userManager.DeleteAsync(user);
+            return BadRequest("Failed to assign the customer role.");
         }
 
-        return Ok(isFirstAccount
-            ? "Administrator account created."
-            : "Customer account created.");
+        return Ok("Customer account created.");
     }
 
 
@@ -99,24 +100,12 @@ public class AccountController : Controller
 
     [HttpPost("password-recovery")]
     [AllowAnonymous]
-    public async Task<IActionResult> PasswordRecovery([FromForm] string email)
+    public IActionResult PasswordRecovery([FromForm] string email)
     {
-        var user = await _userManager.FindByEmailAsync(email);
-        if (user == null)
+        return StatusCode(StatusCodes.Status501NotImplemented, new
         {
-            // N�o expor se o e-mail est� correto ou n�o por motivos de seguran�a
-            return NotFound("User not Found");
-        }
-
-        var token = await _userManager.GeneratePasswordResetTokenAsync(user);
-        var callbackUrl = Url.Action(
-            "PasswordReset",
-            "Account",
-            new { token = token, email = user.Email },
-            protocol: Request.Scheme);
-
-
-        return Ok();
+            message = "A recuperação de senha ainda não está configurada."
+        });
     }
 
 
@@ -134,6 +123,7 @@ public class AccountController : Controller
     }
 
 [HttpPost("pwd-reset")]
+[AllowAnonymous]
 public async Task<IActionResult> PasswordReset(PasswordResetDto model)
 {
 
@@ -160,21 +150,22 @@ public async Task<IActionResult> PasswordReset(PasswordResetDto model)
   
 
     [HttpGet("get-users")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Admin")]
     public async Task<IActionResult> GetUsers()
     {
         var users = _userManager.Users.ToList();
-        List<UserResponseDto> userWithRoles = new List<UserResponseDto>();
+        List<UserGetAll> userWithRoles = new List<UserGetAll>();
         foreach (var user in users)
         {
             var roles = await _userManager.GetRolesAsync(user);
             
-            userWithRoles.Add(new UserResponseDto
-                {
+            userWithRoles.Add(new UserGetAll
+            {
                     Id = user.Id,
                     Name = user.Name,
                     Email = user.Email,
                     PhoneNumber = user.PhoneNumber,
-                    Role = roles.ToList().First()
+                    Role = roles.FirstOrDefault() ?? string.Empty
                 }
             );
         }
@@ -183,6 +174,7 @@ public async Task<IActionResult> PasswordReset(PasswordResetDto model)
     }
 
     [HttpGet("get-user/serachterms")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Admin")]
     public async Task<IActionResult> GetUsers(string? searchTerm = null)
     {
         // Obter todos os usu�rios se o campo de buscar n�o for preenchido se n�o recuperar
@@ -195,17 +187,17 @@ public async Task<IActionResult> PasswordReset(PasswordResetDto model)
            .ToListAsync();
 
 
-        List<UserResponseDto> usersWithRoles = new List<UserResponseDto>();
+        List<UserGetAll> usersWithRoles = new List<UserGetAll>();
         foreach(var user in users)
         {
             var roles = await _userManager.GetRolesAsync(user);
             roles.ToList();
 
-            var item = new UserResponseDto
+            var item = new UserGetAll
             {
-                Id = user.Id.ToString(),
+                Id = user.Id,
                 Name = user.Name,
-                Email = user.Email ?? throw new NullReferenceException("Email not Founded"),
+                Email = user.Email ?? throw new NullReferenceException("Email not found"),
                 PhoneNumber = user.PhoneNumber,
                 Role = roles.FirstOrDefault()
             };
@@ -217,18 +209,16 @@ public async Task<IActionResult> PasswordReset(PasswordResetDto model)
     }
 
 
-    [HttpPost("Update/{id}")]
-    public async Task<IActionResult> Update(string id, UserResponseDto model)
+    [HttpPost("UpdateAdmin/{id}")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Admin")]
+    public async Task<IActionResult> UpdateAdmin(string id, UserUpdateRequestDtoAdminDto model)
     {
-        if (id != model.Id)
-        {
-            return BadRequest("IDs n�o correspondem.");
-        }
+
         // Localiza o usu�rio
         var user = await _userManager.FindByIdAsync(id);
         if (user == null)
         {
-            return NotFound("Usu�rio n�o encontrado.");
+            return NotFound("user not found.");
         }
 
         // Atualiza os campos
@@ -248,6 +238,39 @@ public async Task<IActionResult> PasswordReset(PasswordResetDto model)
         {
             user.PhoneNumber = model.PhoneNumber;
         }
+        if (!string.IsNullOrWhiteSpace(model.Role))
+        {
+            var authenticatedUserId = User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? User.FindFirstValue("sub");
+            if (string.Equals(id, authenticatedUserId, StringComparison.Ordinal)
+                && !string.Equals(model.Role, "Admin", StringComparison.OrdinalIgnoreCase))
+            {
+                return BadRequest("An administrator cannot remove their own administrator role.");
+            }
+
+            if (!await _roleManager.RoleExistsAsync(model.Role))
+            {
+                return BadRequest("The requested role does not exist.");
+            }
+
+            var currentRoles = await _userManager.GetRolesAsync(user);
+            if (!currentRoles.Contains(model.Role, StringComparer.OrdinalIgnoreCase))
+            {
+                var addRoleResult = await _userManager.AddToRoleAsync(user, model.Role);
+                if (!addRoleResult.Succeeded)
+                {
+                    return BadRequest(addRoleResult.Errors);
+                }
+
+                var rolesToRemove = currentRoles.Where(currentRole =>
+                    !string.Equals(currentRole, model.Role, StringComparison.OrdinalIgnoreCase));
+                var removeResult = await _userManager.RemoveFromRolesAsync(user, rolesToRemove);
+                if (!removeResult.Succeeded)
+                {
+                    return BadRequest(removeResult.Errors);
+                }
+            }
+        }
         
         // Atualiza no banco
         var result = await _userManager.UpdateAsync(user);
@@ -259,8 +282,60 @@ public async Task<IActionResult> PasswordReset(PasswordResetDto model)
         return Ok(result); 
     }
 
+    [HttpPost("UpdateClient/{id}")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
+    public async Task<IActionResult> UpdateClient(string id, UserUpdateRequestClientDto model)
+    {
+        var authenticatedUserId = User.FindFirstValue(ClaimTypes.NameIdentifier)
+            ?? User.FindFirstValue("sub");
+        if (string.IsNullOrWhiteSpace(authenticatedUserId))
+        {
+            return Unauthorized();
+        }
+
+        if (!string.Equals(id, authenticatedUserId, StringComparison.Ordinal))
+        {
+            return Forbid();
+        }
+
+        // Localiza o usu�rio
+        var user = await _userManager.FindByIdAsync(id);
+        if (user == null)
+        {
+            return NotFound("user not found.");
+        }
+        // Atualiza os campos
+        if (!string.IsNullOrEmpty(model.Name))
+        {
+            user.SetName(model.Name);
+        }
+
+
+        if (!string.IsNullOrEmpty(model.Email))
+        {
+            user.Email = model.Email;
+        }
+
+
+        if (!string.IsNullOrEmpty(model.PhoneNumber))
+        {
+            user.PhoneNumber = model.PhoneNumber;
+        }
+
+        // Atualiza no banco
+        var result = await _userManager.UpdateAsync(user);
+        if (!result.Succeeded)
+        {
+            return BadRequest(result.Errors);
+        }
+
+        return Ok(result);
+    }
+
+
 
     [HttpDelete("id")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Admin")]
     public async Task<IActionResult> Delete(string id)
     {
         if (string.IsNullOrEmpty(id))
@@ -295,6 +370,7 @@ public async Task<IActionResult> PasswordReset(PasswordResetDto model)
     }
 
     [HttpGet("roles")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Admin")]
     public async Task<IActionResult> GetRole()
     {
         var users = await _userManager.Users.ToListAsync();
@@ -303,18 +379,23 @@ public async Task<IActionResult> PasswordReset(PasswordResetDto model)
             return BadRequest("No Users Yet");
         }
 
-        var roles = new List<Dictionary<string, string>>();
-        var userAndRoles = new Dictionary<string, string>();
-        foreach (var user in users){
-            var role = await _userManager.GetRolesAsync(user);
-            userAndRoles.Add(user.Name, role.FirstOrDefault() ?? "");
-            roles.Add(userAndRoles);
+        var userAndRoles = new List<object>();
+        foreach (var user in users)
+        {
+            var userRoles = await _userManager.GetRolesAsync(user);
+            userAndRoles.Add(new
+            {
+                user.Id,
+                user.Name,
+                Role = userRoles.FirstOrDefault() ?? string.Empty
+            });
         }
         return Ok(userAndRoles);
     }
 
     [HttpPost("role")]
-    public async Task<IActionResult> AddRole(string id , string role )
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Admin")]
+    public async Task<IActionResult> AddRole(string id, string role)
     {
         if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(role))
         {
@@ -334,22 +415,33 @@ public async Task<IActionResult> PasswordReset(PasswordResetDto model)
         {
             return BadRequest("This role doesn't exits");
         }
+        var authenticatedUserId = User.FindFirstValue(ClaimTypes.NameIdentifier)
+            ?? User.FindFirstValue("sub");
+        if (string.Equals(id, authenticatedUserId, StringComparison.Ordinal)
+            && !string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase))
+        {
+            return BadRequest("An administrator cannot remove their own administrator role.");
+        }
+
         var currentRoles = await _userManager.GetRolesAsync(user);
-        var removeResult = await _userManager.RemoveFromRolesAsync(user, currentRoles);
-        if (!removeResult.Succeeded)
+        if (!currentRoles.Contains(role, StringComparer.OrdinalIgnoreCase))
         {
-            return BadRequest("Erro to remove old role from the user");
+            var addResult = await _userManager.AddToRoleAsync(user, role);
+            if (!addResult.Succeeded)
+            {
+                return BadRequest(addResult.Errors);
+            }
+
+            var rolesToRemove = currentRoles.Where(currentRole =>
+                !string.Equals(currentRole, role, StringComparison.OrdinalIgnoreCase));
+            var removeResult = await _userManager.RemoveFromRolesAsync(user, rolesToRemove);
+            if (!removeResult.Succeeded)
+            {
+                return BadRequest(removeResult.Errors);
+            }
         }
 
-        // Adiciona a role ao usu�rio
-        var result = await _userManager.AddToRoleAsync(user, role);
-
-        if (!result.Succeeded)
-        {
-            return BadRequest("Error to add a role to the user");
-        }
-
-        return RedirectToAction("Index"); // Retorna para a lista de usu�rios ou outra p�gina
+        return NoContent();
     }
 
 };

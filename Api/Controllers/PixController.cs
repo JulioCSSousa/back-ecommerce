@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Text;
@@ -6,15 +7,23 @@ using System.Text.RegularExpressions;
 
 [ApiController]
 [Route("api/pix")]
+[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
 public class PixController : ControllerBase
 {
+    private readonly EfiAuthService _efiAuthService;
+
+    public PixController(EfiAuthService efiAuthService)
+    {
+        _efiAuthService = efiAuthService;
+    }
 
     [HttpPost("create-charge")]
-    public async Task<IActionResult> CreateCharge([FromBody] PixChargeModel request, string token)
+    public async Task<IActionResult> CreateCharge([FromBody] PixChargeModel request)
     {
         try
         {
-            var pixService = new EfiPixService(token);
+            var accessToken = await _efiAuthService.GetAccessTokenAsync();
+            using var pixService = new EfiPixService(accessToken);
             var create = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ");
             var cpf = request.devedor.cpf?.Trim();
 
@@ -46,11 +55,11 @@ public class PixController : ControllerBase
     }
 
     [HttpGet("get-charges")]
-    public async Task<IActionResult> GetCharges(string token, string inicio, string fim)
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Admin")]
+    public async Task<IActionResult> GetCharges(string inicio, string fim)
     {
 
-        // Usando o token fornecido para criar o HttpClient
-        var httpClient = EfiAuthService.CreateHttpClient(token);
+        using var httpClient = EfiAuthService.CreateHttpClient(await _efiAuthService.GetAccessTokenAsync());
         var url = $"https://pix.api.efipay.com.br/v2/pix?inicio={inicio}&fim={fim}";
 
         try
@@ -73,8 +82,9 @@ public class PixController : ControllerBase
     }
 
     [HttpPost("loc/create")]
-    public async Task<IActionResult> CreateLoc(string token, [FromBody] LocModel model){
-        var httpClient = EfiAuthService.CreateHttpClient(token);
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Admin")]
+    public async Task<IActionResult> CreateLoc([FromBody] LocModel model){
+        using var httpClient = EfiAuthService.CreateHttpClient(await _efiAuthService.GetAccessTokenAsync());
 
         string url = "https://pix.api.efipay.com.br/v2/loc";
         try{
@@ -93,11 +103,11 @@ public class PixController : ControllerBase
     }
 
     [HttpGet("get-locs")]
-    public async Task<IActionResult> GetLocs(string token, string inicio, string fim)
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Admin")]
+    public async Task<IActionResult> GetLocs(string inicio, string fim)
     {
 
-        // Usando o token fornecido para criar o HttpClient
-        var httpClient = EfiAuthService.CreateHttpClient(token);
+        using var httpClient = EfiAuthService.CreateHttpClient(await _efiAuthService.GetAccessTokenAsync());
         var url = $"https://pix.api.efipay.com.br/v2/loc?inicio={inicio}&fim={fim}";
 
         try
@@ -120,11 +130,11 @@ public class PixController : ControllerBase
     }
 
     [HttpGet("qrcode")]
-    public async Task<IActionResult> GetQrCode(string token, string id)
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Admin")]
+    public async Task<IActionResult> GetQrCode(string id)
     {
 
-        // Usando o token fornecido para criar o HttpClient
-        var httpClient = EfiAuthService.CreateHttpClient(token);
+        using var httpClient = EfiAuthService.CreateHttpClient(await _efiAuthService.GetAccessTokenAsync());
         var url = $"https://pix.api.efipay.com.br/v2/loc/{id}/qrcode";
 
         try

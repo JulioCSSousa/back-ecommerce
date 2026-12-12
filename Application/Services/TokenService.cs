@@ -24,7 +24,7 @@ public class TokenService
         };
 
         // Adicionar roles ao token
-        claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role)));
+        claims.AddRange(roles.Select(role => new Claim("role", role)));
 
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_configuration["Jwt:JWT_KEY"] ?? throw new NullReferenceException("Invalid Token")));
         if(String.IsNullOrEmpty(key.ToString())){
