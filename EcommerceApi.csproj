@@ -28,4 +28,11 @@
     <Folder Include="Models\Dto\Products\Response\" />
   </ItemGroup>
 
-</Project>
+  <ItemGroup>
+    <Compile Remove="SecurityTest\**" />
+    <Content Remove="SecurityTest\**" />
+    <EmbeddedResource Remove="SecurityTest\**" />
+    <None Remove="SecurityTest\**" />
+  </ItemGroup>
+
+  </Project>
