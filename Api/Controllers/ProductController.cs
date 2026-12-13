@@ -2,6 +2,7 @@ using EcommerceApi.Models.Dto.Products.Request;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 [ApiController]
 [Route("api/products")]
@@ -15,29 +16,30 @@ public class ProductController : Controller
     }
 
     [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Admin")]
-    [HttpPost]
     [HttpPost("~/api/admin/products")]
-    public async Task<ActionResult> Create(ProductRequestDto model){
+    public async Task<ActionResult> Create(ProductCreateRequestDto model){
         if (model == null){
             return NotFound();
     };
         if (String.IsNullOrEmpty(model.Name))
         {
-            return BadRequest("Null name is Invalid");
+            return BadRequest("O nome é requerido");
         }
 
-        if (!model.Price.HasValue || model.Price < 0)
+        if (model.Price < 0)
         {
-            return BadRequest("A non-negative price is required");
+            return BadRequest("O preço precisa ser maior ou igual a zero");
         }
 
 
         var product = new Product(
         model.Name,
         model.Description,
-        model.Price.Value,
+        model.Price,
         model.ImageUrl,
-        model.Category
+        model.Category,
+        model.Stock,
+        model.IsActive
         );
         product.SetSaleType(model.SaleType);
         product.SetAffiliateLink(model.AffiliateLink);
@@ -47,86 +49,64 @@ public class ProductController : Controller
         return Ok(product);
 
     }
-    [HttpGet]
-    public async Task<ActionResult> GetAsync(string? txt=null){
-        var products = await _unitOfWork.ProductRepository.GetAsync(txt);
-        var productDto = new List<ProductDto>();
-        foreach (var product in products)
-        {
-            productDto.Add(new ProductDto 
-            {
-                Id = product.Id,
-                Name = product.Name,
-                Price = product.Price,
-                Description = product.Description,
-                ImageUrl = product.ImageUrl,
-                Category = product.Category,
-                SaleType = product.SaleType,
-                AffiliateLink = product.AffiliateLink,
-                IsActive = product.IsActive
-            });
-            
-        }
 
-        return Ok(productDto);
+    [HttpGet]
+    public async Task<ActionResult> GetAsync(
+        [FromQuery] string? txt = null,
+        [FromQuery] int page = 1,
+        [FromQuery] int len = 12)
+    {
+        var products = await _unitOfWork.ProductRepository.GetAsync(txt);
+        return Ok(await PaginateProductsAsync(products, page, len));
     }
 
     [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Admin")]
     [HttpGet("~/api/admin/products")]
-    public async Task<ActionResult> GetAllForAdminAsync()
+    public async Task<ActionResult> GetAllForAdminAsync(
+        [FromQuery] string? search,
+        [FromQuery] string? category,
+        [FromQuery] int page = 1,
+        [FromQuery] int len = 12)
     {
         var products = await _unitOfWork.ProductRepository.GetAllAsync();
-        var productDtos = products.Select(product => new ProductDto
-        {
-            Id = product.Id,
-            Name = product.Name,
-            Price = product.Price,
-            Description = product.Description,
-            ImageUrl = product.ImageUrl,
-            Category = product.Category,
-            SaleType = product.SaleType,
-            AffiliateLink = product.AffiliateLink,
-            IsActive = product.IsActive
-        });
 
-        return Ok(productDtos);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            string term = search.Trim();
+            products = products.Where(product => product.Name.Contains(term));
+        }
+
+        if (!string.IsNullOrWhiteSpace(category))
+        {
+            string categoryFilter = category.Trim();
+            products = products.Where(product => product.Category == categoryFilter);
+        }
+
+        return Ok(await PaginateProductsAsync(products, page, len));
     }
 
     [HttpGet("categories/")]
-    public async Task<ActionResult> GetByCategoryAsync(string? txt){
+    public async Task<ActionResult> GetByCategoryAsync(
+        [FromQuery] string? txt,
+        [FromQuery] int page = 1,
+        [FromQuery] int len = 12)
+    {
         var products = await _unitOfWork.ProductRepository.GetByCategory(txt);
-        var productDto = new List<ProductDto>();
-        foreach (var product in products)
-        {
-            productDto.Add(new ProductDto 
-            {
-                Id = product.Id,
-                Name = product.Name,
-                Price = product.Price,
-                Description = product.Description,
-                ImageUrl = product.ImageUrl,
-                Category = product.Category,
-                SaleType = product.SaleType,
-                AffiliateLink = product.AffiliateLink,
-                IsActive = product.IsActive
-            });
-            
-        }
-
-        return Ok(productDto);
+        return Ok(await PaginateProductsAsync(products, page, len));
     }
 
     [HttpGet("id")]
     public async Task<ActionResult> GetByIdAsync(Guid id){
-        if(String.IsNullOrEmpty(id.ToString())){
-            return BadRequest("Id empty is inavlid");
+        if (id == Guid.Empty)
+        {
+            return BadRequest("Id inválido");
         }
 
         var product = await _unitOfWork.ProductRepository.GetByIdAsync(id);
         if(product == null || !product.IsActive){
-            return NotFound("Id not Exists");
+            return NotFound("O Id não existe ou se encontra sem estoque");
         }
-        var productDto = new ProductDto{
+        var productDto = new ProductGetAllResponseDto{
             Id = product.Id,
             Name = product.Name,
             Price = product.Price,
@@ -140,18 +120,59 @@ public class ProductController : Controller
         return Ok(productDto);
     }
 
+    private static async Task<ProductPagedResultDto> PaginateProductsAsync(
+        IQueryable<Product> products,
+        int page,
+        int len)
+    {
+        const int defaultPageSize = 12;
+        const int maxPageSize = 50;
+
+        page = Math.Max(page, 1);
+        len = len < 1 ? defaultPageSize : Math.Min(len, maxPageSize);
+
+        var total = await products.CountAsync();
+        var skip = (int)Math.Min((long)(page - 1) * len, int.MaxValue);
+        var items = await products
+            .OrderBy(product => product.Name)
+            .ThenBy(product => product.Id)
+            .Skip(skip)
+            .Take(len)
+            .Select(product => new ProductGetAllResponseDto
+            {
+                Id = product.Id,
+                Name = product.Name,
+                Price = product.Price,
+                Description = product.Description,
+                ImageUrl = product.ImageUrl,
+                Category = product.Category,
+                SaleType = product.SaleType,
+                AffiliateLink = product.AffiliateLink,
+                IsActive = product.IsActive
+            })
+            .ToListAsync();
+
+        return new ProductPagedResultDto
+        {
+            Itens = items,
+            Total = total,
+            Page = page,
+            Len = len
+        };
+    }
+
     [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Admin")]
     [HttpPut]
     [HttpPut("~/api/admin/products/{id:guid}")]
-    public async Task<ActionResult> Update(Guid id, [FromBody] ProductRequestDto productDto){
+    public async Task<ActionResult> Update(Guid id, [FromBody] ProductUpdateRequestDto productDto){
 
         if (String.IsNullOrEmpty(id.ToString())){
-            return BadRequest("Product not exist");
+            return BadRequest("O id não pode ser nulo");
         }
         var dbproduct = await _unitOfWork.ProductRepository.GetByIdAsync(id);
         if (dbproduct == null)
         {
-            return NotFound("Product not found");
+            return NotFound("Produto não encontrado");
         }
         if (!String.IsNullOrEmpty(productDto.Name))
         {
@@ -189,10 +210,21 @@ public class ProductController : Controller
         {
             dbproduct.SetAffiliateLink(productDto.AffiliateLink);
         }
+        if (productDto.Stock.HasValue)
+        {
+            try
+            {
+                dbproduct.SetStock(productDto.Stock.Value);
+            }
+            catch(ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
 
         await _unitOfWork.ProductRepository.Update(dbproduct);
         await _unitOfWork.CommitAsync();
-        return Ok(new ProductDto
+        return Ok(new ProductGetAllResponseDto
         {
             Id = dbproduct.Id,
             Name = dbproduct.Name,
@@ -201,8 +233,7 @@ public class ProductController : Controller
             ImageUrl = dbproduct.ImageUrl,
             Category = dbproduct.Category,
             SaleType = dbproduct.SaleType,
-            AffiliateLink = dbproduct.AffiliateLink,
-            IsActive = dbproduct.IsActive
+            AffiliateLink = dbproduct.AffiliateLink
         });
     }
 

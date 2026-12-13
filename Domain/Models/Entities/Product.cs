@@ -25,7 +25,7 @@ public class Product
     private Product() { }
 
     // Construtor principal
-    public Product(string name, string? description, double price, string? imageUrl, string? category)
+    public Product(string name, string? description, double price, string? imageUrl, string? category, int stock, bool isActive)
     {
         Id = Guid.NewGuid(); 
         SetName(name);
@@ -33,6 +33,8 @@ public class Product
         SetPrice(price);
         SetImage(imageUrl);
         SetCategory(category);
+        SetStock(stock);
+        SetActive(isActive);
     }
 
     public void SetName(string name)
@@ -85,5 +87,13 @@ public class Product
     public void SetActive(bool isActive)
     {
         IsActive = isActive;
+    }
+
+    public void SetStock(int stock)
+    {
+        if (stock < 0)
+            throw new ArgumentException("Stock cannot be negative.");
+
+        Stock = stock;
     }
 }
