@@ -151,61 +151,67 @@ public async Task<IActionResult> PasswordReset(PasswordResetDto model)
 
     [HttpGet("get-users")]
     [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Admin")]
-    public async Task<IActionResult> GetUsers()
+    public async Task<IActionResult> GetUsers([FromQuery] int page = 1, [FromQuery] int len = 12)
     {
-        var users = _userManager.Users.ToList();
-        List<UserGetAll> userWithRoles = new List<UserGetAll>();
-        foreach (var user in users)
-        {
-            var roles = await _userManager.GetRolesAsync(user);
-            
-            userWithRoles.Add(new UserGetAll
-            {
-                    Id = user.Id,
-                    Name = user.Name,
-                    Email = user.Email,
-                    PhoneNumber = user.PhoneNumber,
-                    Role = roles.FirstOrDefault() ?? string.Empty
-                }
-            );
-        }
-
-        return Ok(userWithRoles);
+        return Ok(await GetPagedUsersAsync(null, page, len));
     }
 
     [HttpGet("get-user/serachterms")]
     [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Admin")]
-    public async Task<IActionResult> GetUsers(string? searchTerm = null)
+    public async Task<IActionResult> GetUsers(
+        [FromQuery] string? searchTerm = null,
+        [FromQuery] int page = 1,
+        [FromQuery] int len = 12)
     {
-        // Obter todos os usu�rios se o campo de buscar n�o for preenchido se n�o recuperar
-        //de acordo com a consulta
+        return Ok(await GetPagedUsersAsync(searchTerm, page, len));
+    }
 
-        var users = string.IsNullOrEmpty(searchTerm)
-           ? await _userManager.Users.ToListAsync() 
-           : await  _userManager.Users
-           .Where(u => u.Name.Contains(searchTerm) || u.Email.Contains(searchTerm))
-           .ToListAsync();
+    private async Task<UserPagedResultDto> GetPagedUsersAsync(string? searchTerm, int page, int len)
+    {
+        const int defaultPageSize = 12;
+        const int maxPageSize = 50;
 
+        page = Math.Max(page, 1);
+        len = len < 1 ? defaultPageSize : Math.Min(len, maxPageSize);
 
-        List<UserGetAll> usersWithRoles = new List<UserGetAll>();
-        foreach(var user in users)
+        var usersQuery = _userManager.Users;
+        if (!string.IsNullOrWhiteSpace(searchTerm))
+        {
+            var term = searchTerm.Trim();
+            usersQuery = usersQuery.Where(user =>
+                user.Name.Contains(term) || (user.Email != null && user.Email.Contains(term)));
+        }
+
+        var total = await usersQuery.CountAsync();
+        var skip = (int)Math.Min((long)(page - 1) * len, int.MaxValue);
+        var users = await usersQuery
+            .OrderBy(user => user.Name)
+            .ThenBy(user => user.Id)
+            .Skip(skip)
+            .Take(len)
+            .ToListAsync();
+
+        var items = new List<UserGetAll>(users.Count);
+        foreach (var user in users)
         {
             var roles = await _userManager.GetRolesAsync(user);
-            roles.ToList();
-
-            var item = new UserGetAll
+            items.Add(new UserGetAll
             {
                 Id = user.Id,
                 Name = user.Name,
-                Email = user.Email ?? throw new NullReferenceException("Email not found"),
-                PhoneNumber = user.PhoneNumber,
-                Role = roles.FirstOrDefault()
-            };
-
-            usersWithRoles.Add(item);
-
+                Email = user.Email ?? string.Empty,
+                PhoneNumber = user.PhoneNumber ?? string.Empty,
+                Role = roles.FirstOrDefault() ?? string.Empty
+            });
         }
-        return Ok(usersWithRoles);
+
+        return new UserPagedResultDto
+        {
+            Itens = items,
+            Total = total,
+            Page = page,
+            Len = len
+        };
     }
 
 

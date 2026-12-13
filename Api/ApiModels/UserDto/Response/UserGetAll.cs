@@ -8,4 +8,13 @@
         public string PhoneNumber { get; set; }
         public string Role { get; set; }
     }
+
+    public class UserPagedResultDto
+    {
+        public List<UserGetAll> Itens { get; set; } = new();
+        public int Total { get; set; }
+        public int Page { get; set; }
+        public int Len { get; set; }
+        public int TotalPages => Len == 0 ? 0 : (int)Math.Ceiling((double)Total / Len);
+    }
 }
