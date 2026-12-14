@@ -18,7 +18,7 @@ namespace EcommerceApi.Domain.Models.Entities
         public string UserId { get; set; } = string.Empty;
         public DateTime CreatedAtUtc { get; set; }
         public OrderStatus Status { get; set; }
-        public double TotalAmount { get; set; }
+        public decimal TotalAmount { get; set; }
         [Required]
         public string IdempotencyKey { get; set; }
         public string? PixTxId { get; set; }
@@ -37,7 +37,7 @@ namespace EcommerceApi.Domain.Models.Entities
         public Product? Product { get; set; }
 
         public int Quantity { get; set; }
-        public double UnitPrice { get; set; } 
-        public double Subtotal { get; set; }  
+        public decimal UnitPrice { get; set; } 
+        public decimal Subtotal { get; set; }  
     }
 }

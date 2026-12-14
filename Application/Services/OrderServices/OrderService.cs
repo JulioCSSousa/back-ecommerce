@@ -90,7 +90,7 @@ namespace EcommerceApi.Application.Services.OrderServices
                     IdempotencyKey = request.IdempotencyKey
                 };
 
-                double totalAmount = 0;
+                decimal totalAmount = 0;
 
                 foreach (var itemRequest in groupedItems)
                 {

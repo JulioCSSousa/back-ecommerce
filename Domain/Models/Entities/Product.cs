@@ -10,7 +10,7 @@ public class Product
     [MaxLength(1000)]
     public string? Description { get; private set;} = "";
     [Required(ErrorMessage = "Price is Required")]
-    public double Price { get; private set; } = 0;
+    public decimal Price { get; private set; } = 0;
     [MaxLength(1000)]
     public string? ImageUrl { get; private set; } = "";
     [MaxLength(60)]
@@ -25,7 +25,7 @@ public class Product
     private Product() { }
 
     // Construtor principal
-    public Product(string name, string? description, double price, string? imageUrl, string? category, int stock, bool isActive)
+    public Product(string name, string? description, decimal price, string? imageUrl, string? category, int stock, bool isActive)
     {
         Id = Guid.NewGuid(); 
         SetName(name);
@@ -49,7 +49,7 @@ public class Product
         Description = description;
     }
 
-    public void SetPrice(double price)
+    public void SetPrice(decimal price)
     {
         if (price < 0)
             throw new ArgumentException("The price must be higher than zero.");
@@ -63,7 +63,7 @@ public class Product
     }
 
     // Método para atualizar várias propriedades de uma vez
-    public void Update(string name, string description, double price, string imageUrl)
+    public void Update(string name, string description, decimal price, string imageUrl)
     {
         SetName(name);
         SetDescription(description);

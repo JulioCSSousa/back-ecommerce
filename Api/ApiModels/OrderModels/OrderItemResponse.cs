@@ -5,8 +5,8 @@
         public Guid ProductId { get; set; }
         public string ProductName { get; set; } = string.Empty;
         public int Quantity { get; set; }
-        public double UnitPrice { get; set; }
-        public double Subtotal { get; set; }
+        public decimal UnitPrice { get; set; }
+        public decimal Subtotal { get; set; }
     }
 
     public class OrderResponse
@@ -15,7 +15,7 @@
         public string UserId { get; set; } = string.Empty;
         public DateTime CreatedAtUtc { get; set; }
         public string Status { get; set; } = string.Empty;
-        public double TotalAmount { get; set; }
+        public decimal TotalAmount { get; set; }
         public List<OrderItemResponse> Items { get; set; } = new List<OrderItemResponse>();
     }
 }

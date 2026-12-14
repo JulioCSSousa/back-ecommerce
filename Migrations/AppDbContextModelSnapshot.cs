@@ -37,8 +37,8 @@ namespace EcommerceApi.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
-                    b.Property<double>("TotalAmount")
-                        .HasColumnType("double");
+                    b.Property<decimal>("TotalAmount")
+                        .HasColumnType("decimal(65,30)");
 
                     b.Property<string>("UserId")
                         .IsRequired()
@@ -67,11 +67,11 @@ namespace EcommerceApi.Migrations
                     b.Property<int>("Quantity")
                         .HasColumnType("int");
 
-                    b.Property<double>("Subtotal")
-                        .HasColumnType("double");
+                    b.Property<decimal>("Subtotal")
+                        .HasColumnType("decimal(65,30)");
 
-                    b.Property<double>("UnitPrice")
-                        .HasColumnType("double");
+                    b.Property<decimal>("UnitPrice")
+                        .HasColumnType("decimal(65,30)");
 
                     b.HasKey("OrderItemId");
 
@@ -240,8 +240,8 @@ namespace EcommerceApi.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("varchar(100)");
 
-                    b.Property<double>("Price")
-                        .HasColumnType("double");
+                    b.Property<decimal>("Price")
+                        .HasColumnType("decimal(65,30)");
 
                     b.Property<string>("SaleType")
                         .HasMaxLength(50)
