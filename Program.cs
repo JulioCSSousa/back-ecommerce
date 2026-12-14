@@ -94,9 +94,7 @@ namespace EcommerceApi
             builder.Services.AddScoped<SimulatedPaymentConfirmationService>();
             builder.Services.AddScoped<TokenService>();
             builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
-            builder.Services.AddSingleton<EfiAuthService>();
-            builder.Services.AddHttpClient<EfiPixService>();
-            
+
 
             // Configuração de proteção de dados (sem persistência em arquivos)
             builder.Services.AddDataProtection()

@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
+[NonController]
 [ApiController]
 [Route("api/pix")]
 [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
