@@ -20,12 +20,43 @@ namespace EcommerceApi.Api.Controllers
             _orderService = orderService;
         }
 
+        [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Admin")]
+        [HttpGet]
+        public async Task<ActionResult<IEnumerable<OrderResponse>>> GetAll()
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? User.FindFirstValue(JwtRegisteredClaimNames.Sub);
+            if (string.IsNullOrWhiteSpace(userId))
+            {
+                return Unauthorized();
+            }
+            var orders = await _orderService.GetAllAsync();
+            return Ok(orders);
+        }
+
+        [HttpGet("{orderId}")]
+        public async Task<ActionResult<OrderResponse>> GetById(Guid orderId)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? User.FindFirstValue(JwtRegisteredClaimNames.Sub);
+            if (string.IsNullOrWhiteSpace(userId))
+            {
+                return Unauthorized();
+            }
+            var order = await _orderService.GetByIdAsync(userId, orderId);
+            if (order == null)
+            {
+                return NotFound(new ProblemDetails
+                {
+                    Status = StatusCodes.Status404NotFound,
+                    Title = "Pedido não encontrado",
+                    Detail = $"Não foi possível encontrar o pedido com ID {orderId} para o usuário."
+                });
+            }
+            return Ok(order);
+        }
+
         [HttpPost]
-        [ProducesResponseType(typeof(OrderResponse), StatusCodes.Status201Created)]
-        [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
-        [ProducesResponseType(StatusCodes.Status409Conflict)]
         public async Task<ActionResult<OrderResponse>> Create([FromBody] CreateOrderRequest request)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)

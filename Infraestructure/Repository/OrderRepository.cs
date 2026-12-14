@@ -26,6 +26,14 @@ namespace EcommerceApi.Infraestructure.Repository
                 .FirstOrDefaultAsync(o => o.OrderId == orderId);
         }
 
+        public async Task<IEnumerable<Order>> GetAllAsync()
+        {
+            return await _context.Orders
+                .Include(o => o.Items)
+                    .ThenInclude(i => i.Product)
+                .ToListAsync();
+        }
+
         public async Task<Order?> GetByIdempotencyKeyAsync(string userId, string idempotencyKey)
         {
             return await _context.Orders

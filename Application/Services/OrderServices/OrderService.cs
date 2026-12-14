@@ -182,5 +182,20 @@ namespace EcommerceApi.Application.Services.OrderServices
                 }).ToList()
             };
         }
+
+         public async Task<OrderResponse?> GetByIdAsync(string userId, Guid orderId)
+        {
+            var order = await _orderRepository.GetByIdAsync(orderId);
+            if (order == null)
+            {
+                return null;
+            }
+            return MapToResponse(order);
+        }
+        public async Task<IEnumerable<OrderResponse>> GetAllAsync()
+        {
+            var orders = await _orderRepository.GetAllAsync();
+            return orders.Select(order => MapToResponse(order)).ToList();
+        }
     }
 }
