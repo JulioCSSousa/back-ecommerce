@@ -28,7 +28,12 @@ namespace EcommerceApi.Api.Controllers
                 ?? User.FindFirstValue(JwtRegisteredClaimNames.Sub);
             if (string.IsNullOrWhiteSpace(userId))
             {
-                return Unauthorized();
+                return Unauthorized(new ProblemDetails
+                {
+                    Status = StatusCodes.Status401Unauthorized,
+                    Title = "Usuário não autorizado",
+                    Detail = "Não foi possível identificar o usuário."
+                });
             }
             var orders = await _orderService.GetAllAsync();
             return Ok(orders);
@@ -57,6 +62,11 @@ namespace EcommerceApi.Api.Controllers
         }
 
         [HttpPost]
+        [ProducesResponseType(typeof(OrderResponse), StatusCodes.Status201Created)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
         public async Task<ActionResult<OrderResponse>> Create([FromBody] CreateOrderRequest request)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)
@@ -64,7 +74,12 @@ namespace EcommerceApi.Api.Controllers
 
             if (string.IsNullOrWhiteSpace(userId))
             {
-                return Unauthorized();
+                return Unauthorized(new ProblemDetails
+                {
+                    Status = StatusCodes.Status401Unauthorized,
+                    Title = "Usuário não autorizado",
+                    Detail = "Não foi possível identificar o usuário."
+                });
             }
 
             try
