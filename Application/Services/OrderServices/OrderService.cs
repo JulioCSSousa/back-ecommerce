@@ -1,4 +1,5 @@
 ﻿using EcommerceApi.Api.ApiModels.OrderModels;
+using EcommerceApi.Application.Services.Payment;
 using EcommerceApi.Domain.Models.Entities;
 using EcommerceApi.Infraestructure.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -10,15 +11,18 @@ namespace EcommerceApi.Application.Services.OrderServices
         private readonly IOrderRepository _orderRepository;
         private readonly IProductRepository _productRepository;
         private readonly IUnitOfWork _unitOfWork;
+        private readonly IPixPaymentService _pixPaymentService;
 
         public OrderService(
             IOrderRepository orderRepository,
             IProductRepository productRepository,
-            IUnitOfWork unitOfWork)
+            IUnitOfWork unitOfWork,
+            IPixPaymentService pixPaymentService)
         {
             _orderRepository = orderRepository;
             _productRepository = productRepository;
             _unitOfWork = unitOfWork;
+            _pixPaymentService = pixPaymentService;
         }
 
         public class InsufficientStockException : Exception
@@ -62,7 +66,7 @@ namespace EcommerceApi.Application.Services.OrderServices
                 var existingOrder = await _orderRepository.GetByIdempotencyKeyAsync(userId, request.IdempotencyKey);
                 if (existingOrder != null)
                 {
-                    return MapToResponse(existingOrder);
+                    return await AddPixPaymentAsync(existingOrder);
                 }
             }
 
@@ -141,7 +145,7 @@ namespace EcommerceApi.Application.Services.OrderServices
                 await _orderRepository.CreateAsync(order);
                 await _unitOfWork.CommitAsync();
 
-                return MapToResponse(order, productsById);
+                return await AddPixPaymentAsync(order, productsById);
             }
             catch (DbUpdateException) when (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
             {
@@ -150,7 +154,7 @@ namespace EcommerceApi.Application.Services.OrderServices
                 var existingOrder = await _orderRepository.GetByIdempotencyKeyAsync(userId, request.IdempotencyKey);
                 if (existingOrder != null)
                 {
-                    return MapToResponse(existingOrder);
+                    return await AddPixPaymentAsync(existingOrder, persistTxId: false);
                 }
 
                 throw;
@@ -161,7 +165,25 @@ namespace EcommerceApi.Application.Services.OrderServices
                 throw;
             }
         }
-        private static OrderResponse MapToResponse(Order order, Dictionary<Guid, Product>? productsById = null)
+        private async Task<OrderResponse> AddPixPaymentAsync(
+            Order order,
+            Dictionary<Guid, Product>? productsById = null,
+            bool persistTxId = true)
+        {
+            var payment = await _pixPaymentService.CreateOrGetOrderChargeAsync(order.OrderId, order.TotalAmount);
+            if (persistTxId && order.PixTxId != payment.TxId)
+            {
+                order.PixTxId = payment.TxId;
+                await _unitOfWork.CommitAsync();
+            }
+
+            return MapToResponse(order, productsById, payment);
+        }
+
+        private static OrderResponse MapToResponse(
+            Order order,
+            Dictionary<Guid, Product>? productsById = null,
+            PixPaymentDetails? pixPayment = null)
         {
             return new OrderResponse
             {
@@ -170,6 +192,9 @@ namespace EcommerceApi.Application.Services.OrderServices
                 CreatedAtUtc = order.CreatedAtUtc,
                 Status = order.Status.ToString(),
                 TotalAmount = order.TotalAmount,
+                PixTxId = pixPayment?.TxId ?? order.PixTxId,
+                PixCopyPaste = pixPayment?.CopyPasteCode,
+                PixQrCodeImage = pixPayment?.QrCodeImage,
                 Items = order.Items.Select(item => new OrderItemResponse
                 {
                     ProductId = item.ProductId,

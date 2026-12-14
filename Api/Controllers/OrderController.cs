@@ -2,6 +2,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using EcommerceApi.Api.ApiModels.OrderModels;
 using EcommerceApi.Application.Services.OrderServices;
+using EcommerceApi.Application.Services.Payment;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -67,6 +68,7 @@ namespace EcommerceApi.Api.Controllers
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         [ProducesResponseType(StatusCodes.Status409Conflict)]
+        [ProducesResponseType(StatusCodes.Status502BadGateway)]
         public async Task<ActionResult<OrderResponse>> Create([FromBody] CreateOrderRequest request)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)
@@ -121,6 +123,15 @@ namespace EcommerceApi.Api.Controllers
                     Status = StatusCodes.Status409Conflict,
                     Title = "Estoque insuficiente",
                     Detail = exception.Message
+                });
+            }
+            catch (PixPaymentException)
+            {
+                return StatusCode(StatusCodes.Status502BadGateway, new ProblemDetails
+                {
+                    Status = StatusCodes.Status502BadGateway,
+                    Title = "Não foi possível gerar a cobrança Pix",
+                    Detail = "O pedido foi registrado, mas a cobrança não foi concluída. Tente novamente com a mesma chave de idempotência."
                 });
             }
 

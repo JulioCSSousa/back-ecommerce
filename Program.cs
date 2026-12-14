@@ -7,6 +7,7 @@ using System.Text;
 using DotNetEnv;
 using Microsoft.AspNetCore.DataProtection;
 using EcommerceApi.Application.Services.OrderServices;
+using EcommerceApi.Application.Services.Payment;
 using EcommerceApi.Infraestructure.Interfaces;
 using EcommerceApi.Infraestructure.Repository;
 using Microsoft.OpenApi.Models;
@@ -71,6 +72,13 @@ namespace EcommerceApi
                     }
                 });
             });
+            if (!builder.Environment.IsDevelopment()
+                || !string.Equals(builder.Configuration["Payment:Provider"], "Simulation", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("Configure Payment:Provider=Simulation em Development para ativar o provedor Pix simulado.");
+            }
+            builder.Services.AddScoped<IPixPaymentService, SimulatedPixPaymentService>();
+
 
             // Injeção de dependências de Repositórios e Serviços
             builder.Services.AddScoped<IProductRepository, ProductRepository>();

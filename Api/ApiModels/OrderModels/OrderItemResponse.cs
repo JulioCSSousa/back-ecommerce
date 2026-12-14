@@ -16,6 +16,9 @@
         public DateTime CreatedAtUtc { get; set; }
         public string Status { get; set; } = string.Empty;
         public decimal TotalAmount { get; set; }
+        public string? PixTxId { get; set; }
+        public string? PixCopyPaste { get; set; }
+        public string? PixQrCodeImage { get; set; }
         public List<OrderItemResponse> Items { get; set; } = new List<OrderItemResponse>();
     }
 }
