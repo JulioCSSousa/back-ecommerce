@@ -76,7 +76,9 @@ public class ProductRepository : IProductRepository
     {
         var affectedRows = await _context.Products
             .Where(p => p.Id == productId && p.Stock >= quantity)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(p => p.Stock, p => p.Stock - quantity));
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(p => p.Stock, p => p.Stock - quantity)
+                .SetProperty(p => p.IsActive, p => p.IsActive && p.Stock > quantity));
 
         return affectedRows == 1;
     }

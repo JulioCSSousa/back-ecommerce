@@ -6,6 +6,7 @@ using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using DotNetEnv;
 using Microsoft.AspNetCore.DataProtection;
+using EcommerceApi.Application.Services.EfiService.PixService;
 using EcommerceApi.Application.Services.OrderServices;
 using EcommerceApi.Application.Services.Payment;
 using EcommerceApi.Infraestructure.Interfaces;
@@ -72,13 +73,25 @@ namespace EcommerceApi
                     }
                 });
             });
-            if (!builder.Environment.IsDevelopment()
-                || !string.Equals(builder.Configuration["Payment:Provider"], "Simulation", StringComparison.OrdinalIgnoreCase))
-            {
-                throw new InvalidOperationException("Configure Payment:Provider=Simulation em Development para ativar o provedor Pix simulado.");
-            }
-            builder.Services.AddScoped<IPixPaymentService, SimulatedPixPaymentService>();
 
+            var paymentProvider = builder.Configuration["Payment:Provider"] ?? "Efi";
+            if (string.Equals(paymentProvider, "Simulation", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!builder.Environment.IsDevelopment())
+                {
+                    throw new InvalidOperationException("O provedor Pix simulado só pode ser selecionado no ambiente Development.");
+                }
+
+                builder.Services.AddScoped<IPixPaymentService, SimulatedPixPaymentService>();
+            }
+            else if (string.Equals(paymentProvider, "Efi", StringComparison.OrdinalIgnoreCase))
+            {
+                builder.Services.AddScoped<IPixPaymentService, EfiPixPaymentService>();
+            }
+            else
+            {
+                throw new InvalidOperationException($"Provedor de pagamento '{paymentProvider}' inválido. Use 'Efi' ou 'Simulation'.");
+            }
 
             // Injeção de dependências de Repositórios e Serviços
             builder.Services.AddScoped<IProductRepository, ProductRepository>();

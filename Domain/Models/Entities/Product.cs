@@ -34,7 +34,7 @@ public class Product
         SetImage(imageUrl);
         SetCategory(category);
         SetStock(stock);
-        SetActive(isActive);
+        SetActive(isActive && stock > 0);
     }
 
     public void SetName(string name)
@@ -86,6 +86,9 @@ public class Product
 
     public void SetActive(bool isActive)
     {
+        if (isActive && Stock == 0)
+            throw new InvalidOperationException("Um produto sem estoque não pode ser ativado.");
+
         IsActive = isActive;
     }
 
@@ -95,5 +98,7 @@ public class Product
             throw new ArgumentException("Stock cannot be negative.");
 
         Stock = stock;
+        if (stock == 0)
+            IsActive = false;
     }
 }

@@ -123,7 +123,7 @@ namespace EcommerceApi.Application.Services.OrderServices
                             product.Stock);
                     }
 
-                    product.Stock -= itemRequest.Quantity;
+                    product.SetStock(product.Stock - itemRequest.Quantity);
 
                     var unitPrice = product.Price;
                     var subtotal = unitPrice * itemRequest.Quantity;

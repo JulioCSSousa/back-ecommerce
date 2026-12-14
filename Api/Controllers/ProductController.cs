@@ -263,6 +263,10 @@ public class ProductController : Controller
         {
             return NotFound("Product not found");
         }
+        if (product.Stock == 0)
+        {
+            return BadRequest("Não é possível ativar um produto sem estoque.");
+        }
 
         product.SetActive(true);
         await _unitOfWork.ProductRepository.Update(product);
