@@ -6,7 +6,6 @@ using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using DotNetEnv;
 using Microsoft.AspNetCore.DataProtection;
-using EcommerceApi.Application.Services.EfiService.PixService;
 using EcommerceApi.Application.Services.OrderServices;
 using EcommerceApi.Application.Services.Payment;
 using EcommerceApi.Infraestructure.Interfaces;
@@ -74,30 +73,25 @@ namespace EcommerceApi
                 });
             });
 
-            var paymentProvider = builder.Configuration["Payment:Provider"] ?? "Efi";
-            if (string.Equals(paymentProvider, "Simulation", StringComparison.OrdinalIgnoreCase))
+            var paymentProvider = builder.Configuration["Payment:Provider"];
+            if (!string.Equals(paymentProvider, "Simulation", StringComparison.OrdinalIgnoreCase))
             {
-                if (!builder.Environment.IsDevelopment())
-                {
-                    throw new InvalidOperationException("O provedor Pix simulado só pode ser selecionado no ambiente Development.");
-                }
+                throw new InvalidOperationException("Configure Payment:Provider=Simulation para usar o provedor Pix simulado em Development. Nenhum provedor de pagamento real está disponível para pedidos.");
+            }
 
-                builder.Services.AddScoped<IPixPaymentService, SimulatedPixPaymentService>();
-            }
-            else if (string.Equals(paymentProvider, "Efi", StringComparison.OrdinalIgnoreCase))
+            if (!builder.Environment.IsDevelopment())
             {
-                builder.Services.AddScoped<IPixPaymentService, EfiPixPaymentService>();
+                throw new InvalidOperationException("O provedor Pix simulado só pode ser selecionado no ambiente Development.");
             }
-            else
-            {
-                throw new InvalidOperationException($"Provedor de pagamento '{paymentProvider}' inválido. Use 'Efi' ou 'Simulation'.");
-            }
+
+            builder.Services.AddScoped<IPixPaymentService, SimulatedPixPaymentService>();
 
             // Injeção de dependências de Repositórios e Serviços
             builder.Services.AddScoped<IProductRepository, ProductRepository>();
             builder.Services.AddScoped<IOrderRepository, OrderRepository>();
             builder.Services.AddScoped<IOrderService, OrderService>();
             builder.Services.AddScoped<IProductService, ProductService>();
+            builder.Services.AddScoped<SimulatedPaymentConfirmationService>();
             builder.Services.AddScoped<TokenService>();
             builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
             builder.Services.AddSingleton<EfiAuthService>();

@@ -62,6 +62,30 @@ namespace EcommerceApi.Api.Controllers
             return Ok(order);
         }
 
+        [HttpPost("{orderId:guid}/simulated-payment/{pixTxId}/confirm")]
+        [Authorize(Roles = "Admin")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
+        public async Task<IActionResult> ConfirmSimulatedPayment(
+            Guid orderId, string pixTxId, [FromServices] SimulatedPaymentConfirmationService confirmationService)
+        {
+            var result = await confirmationService.ConfirmAsync(orderId, pixTxId);
+            return result switch
+            {
+                SimulatedPaymentConfirmationResult.Confirmed => NoContent(),
+                SimulatedPaymentConfirmationResult.Conflict => Conflict(new ProblemDetails
+                {
+                    Status = StatusCodes.Status409Conflict,
+                    Title = "Pagamento simulado não pode ser confirmado",
+                    Detail = "O pedido não está aguardando pagamento."
+                }),
+                _ => NotFound()
+            };
+        }
+
         [HttpPost]
         [ProducesResponseType(typeof(OrderResponse), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]

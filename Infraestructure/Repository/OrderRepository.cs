@@ -41,5 +41,20 @@ namespace EcommerceApi.Infraestructure.Repository
                     .ThenInclude(i => i.Product)
                 .FirstOrDefaultAsync(o => o.UserId == userId && o.IdempotencyKey == idempotencyKey);
         }
+
+        public Task<int> MarkPendingPaymentAsPaidAsync(Guid orderId, string pixTxId)
+        {
+            return _context.Orders
+                .Where(o => o.OrderId == orderId && o.PixTxId == pixTxId && o.Status == OrderStatus.PendingPayment)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(o => o.Status, OrderStatus.Paid));
+        }
+
+        public Task<OrderStatus?> GetPaymentStatusAsync(Guid orderId, string pixTxId)
+        {
+            return _context.Orders.AsNoTracking()
+                .Where(o => o.OrderId == orderId && o.PixTxId == pixTxId)
+                .Select(o => (OrderStatus?)o.Status)
+                .FirstOrDefaultAsync();
+        }
     }
 }
