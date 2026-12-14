@@ -1,4 +1,6 @@
-﻿namespace EcommerceApi.Api.ApiModels.OrderModels
+﻿using System.ComponentModel.DataAnnotations;
+
+namespace EcommerceApi.Api.ApiModels.OrderModels
 {
     public class CreateOrderItemRequest
     {
@@ -7,7 +9,8 @@
     }
     public class CreateOrderRequest
     {
-        public string? IdempotencyKey { get; set; }
+        [Required(ErrorMessage = "Este campo é obrigatório")]
+        public string IdempotencyKey { get; set; }
         public List<CreateOrderItemRequest> Items { get; set; } = new List<CreateOrderItemRequest>();
     }
 }

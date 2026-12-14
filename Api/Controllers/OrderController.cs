@@ -81,6 +81,15 @@ namespace EcommerceApi.Api.Controllers
                     Detail = "Não foi possível identificar o usuário."
                 });
             }
+            if (String.IsNullOrEmpty(request.IdempotencyKey))
+            {
+                return StatusCode(StatusCodes.Status400BadRequest, new ProblemDetails
+                {
+                    Status = StatusCodes.Status400BadRequest,
+                    Title = "Chave de idempotência inválida",
+                    Detail = "A chave de idempotência é obrigatória."
+                });
+            }
 
             try
             {
@@ -114,6 +123,7 @@ namespace EcommerceApi.Api.Controllers
                     Detail = exception.Message
                 });
             }
+
         }
     }
 }

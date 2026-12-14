@@ -19,7 +19,8 @@ namespace EcommerceApi.Domain.Models.Entities
         public DateTime CreatedAtUtc { get; set; }
         public OrderStatus Status { get; set; }
         public double TotalAmount { get; set; }
-        public string? IdempotencyKey { get; set; }
+        [Required]
+        public string IdempotencyKey { get; set; }
         public string? PixTxId { get; set; }
 
         public List<OrderItem> Items { get; set; } = new List<OrderItem>();

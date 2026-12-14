@@ -28,6 +28,7 @@ namespace EcommerceApi.Migrations
                         .HasColumnType("datetime(6)");
 
                     b.Property<string>("IdempotencyKey")
+                        .IsRequired()
                         .HasColumnType("varchar(255)");
 
                     b.Property<string>("PixTxId")
