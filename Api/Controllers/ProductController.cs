@@ -164,7 +164,6 @@ public class ProductController : Controller
     }
 
     [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Admin")]
-    [HttpPut]
     [HttpPut("~/api/admin/products/{id:guid}")]
     public async Task<ActionResult> Update(Guid id, [FromBody] ProductUpdateRequestDto productDto){
 
@@ -235,7 +234,8 @@ public class ProductController : Controller
             ImageUrl = dbproduct.ImageUrl,
             Category = dbproduct.Category,
             SaleType = dbproduct.SaleType,
-            AffiliateLink = dbproduct.AffiliateLink
+            AffiliateLink = dbproduct.AffiliateLink,
+            Stock = dbproduct.Stock
         });
     }
 
