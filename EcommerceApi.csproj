@@ -38,4 +38,8 @@
     <None Remove="SecurityTest\**" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include=".github\workflows\backend.yml" />
+  </ItemGroup>
+
   </Project>

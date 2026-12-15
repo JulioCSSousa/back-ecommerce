@@ -7,7 +7,7 @@ API do ecommerce Lar Doce Ar, construída com ASP.NET Core 8, Entity Framework C
 Instale e inicie o Docker Desktop. Clone o repositório e entre na pasta do projeto:
 
 ```powershell
-git clone https://github.com/JulioCSSousa/back-ecommerce.git
+git clone --branch evolution https://github.com/JulioCSSousa/back-ecommerce.git
 cd back-ecommerce
 docker compose up --build -d
 ```
@@ -34,7 +34,7 @@ dotnet tool install --global dotnet-ef --version 8.0.0
 ### 1. Obter o código
 
 ```powershell
-git clone https://github.com/JulioCSSousa/back-ecommerce.git
+git clone --branch evolution https://github.com/JulioCSSousa/back-ecommerce.git
 cd back-ecommerce
 dotnet restore
 ```
