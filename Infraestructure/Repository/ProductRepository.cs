@@ -8,22 +8,22 @@ public class ProductRepository : IProductRepository
         _context = context;
     }
 
-    public async Task Create(Product product)
+    public Task Create(Product product)
     {
         if(product == null){
-        throw new ArgumentNullException("Product not found");
+            throw new ArgumentNullException(nameof(product), "Product not found");
         }
         _context.Products.Add(product);
-        await _context.SaveChangesAsync();
+        return Task.CompletedTask;
     }
 
-    public async Task Delete(Product product)
+    public Task Delete(Product product)
     {
         if (product == null){
-            throw new ArgumentNullException("Product not found");
+            throw new ArgumentNullException(nameof(product), "Product not found");
         }
         _context.Products.Remove(product);
-        await _context.SaveChangesAsync();
+        return Task.CompletedTask;
     }
 
     public Task<IQueryable<Product>> GetAllAsync()
@@ -53,14 +53,33 @@ public class ProductRepository : IProductRepository
             _context.Products.Where(p => p.IsActive && p.Category != null && p.Category.ToLower() == category.ToLower()));
     }
 
-    public async Task<Product> GetByIdAsync(Guid id)
+    public async Task<Product?> GetByIdAsync(Guid id)
     {
         return await _context.Products.FirstOrDefaultAsync(x => x.Id == id);
     }
-
-    public  async Task Update(Product product)
+    public async Task<IEnumerable<Product>> GetByMultiIdsAsync(List<Guid> ids)
     {
+        return await _context.Products.Where(x => ids.Contains(x.Id)).ToListAsync();
+    }
+
+    public Task Update(Product product)
+    {
+        if (product == null)
+        {
+            throw new ArgumentNullException(nameof(product), "Product not found");
+        }
         _context.Update(product);
-        await _context.SaveChangesAsync();
+        return Task.CompletedTask;
+    }
+
+    public async Task<bool> ReserveStockAsync(Guid productId, int quantity)
+    {
+        var affectedRows = await _context.Products
+            .Where(p => p.Id == productId && p.Stock >= quantity)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(p => p.Stock, p => p.Stock - quantity)
+                .SetProperty(p => p.IsActive, p => p.IsActive && p.Stock > quantity));
+
+        return affectedRows == 1;
     }
 }

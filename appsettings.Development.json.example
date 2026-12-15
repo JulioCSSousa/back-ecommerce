@@ -1,0 +1,16 @@
+{
+  "ConnectionStrings": {
+	"LocalConnection": "Server=localhost;Port=3306;Database=ecommerce_dev;User ID=<USUARIO_MYSQL>;Password=<SENHA_MYSQL>;"
+  },
+  "Jwt": {
+	"JWT_KEY": "<CHAVE_JWT_FORTE_COM_PELO_MENOS_32_CARACTERES>"
+  },
+  "InitialAdmin": {
+	"Email": "<EMAIL_ADMINISTRADOR>",
+	"Password": "<SENHA_ADMINISTRADOR>",
+	"Name": "Administrador local"
+  },
+  "Payment": {
+	"Provider": "Simulation"
+  }
+}

@@ -18,6 +18,8 @@ EXPOSE 5000
 # Etapa de runtime
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
 WORKDIR /app
+ENV ASPNETCORE_URLS=http://+:5000
+EXPOSE 5000
 COPY --from=publish /app/publish .
 ENTRYPOINT ["dotnet", "EcommerceApi.dll"]
 

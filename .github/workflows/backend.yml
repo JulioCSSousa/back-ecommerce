@@ -1,0 +1,27 @@
+name: Backend .NET
+
+on:
+  pull_request:
+  push:
+    branches:
+      - evolution
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obter código
+        uses: actions/checkout@v4
+      - name: Configurar .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Restaurar dependências
+        run: dotnet restore EcommerceApi.sln
+      - name: Compilar
+        run: dotnet build EcommerceApi.sln --configuration Release --no-restore
+      - name: Executar testes
+        run: dotnet test SecurityTest/SecurityTest.csproj --configuration Release --no-build --no-restore

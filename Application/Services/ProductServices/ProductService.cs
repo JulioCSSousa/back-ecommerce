@@ -2,8 +2,12 @@
 public class ProductService : IProductService
 {
     private readonly IProductRepository _repository;
-    public ProductService(IProductRepository repository){
+    private readonly IUnitOfWork _unitOfWork;
+
+    public ProductService(IProductRepository repository, IUnitOfWork unitOfWork)
+    {
         _repository = repository;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task Create(Product product)
@@ -12,6 +16,7 @@ public class ProductService : IProductService
         throw new ArgumentNullException("Product not found");
         }
         await _repository.Create(product);
+        await _unitOfWork.CommitAsync();
     }
 
     public async Task Delete(Product product)
@@ -20,6 +25,7 @@ public class ProductService : IProductService
             throw new ArgumentNullException("Product not found");
         }
         await _repository.Delete(product);
+        await _unitOfWork.CommitAsync();
     }
 
     public async Task<IEnumerable<Product>> GetAsync(string? txt)
@@ -42,5 +48,6 @@ public class ProductService : IProductService
             throw new NullReferenceException();
         }
         await _repository.Update(product);
+        await _unitOfWork.CommitAsync();
     }
 }

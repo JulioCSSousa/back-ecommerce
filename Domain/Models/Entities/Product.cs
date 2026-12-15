@@ -5,12 +5,12 @@ public class Product
 {
     public Guid Id { get; private set; } 
     [Required(ErrorMessage="Name is Required")]
-
+    [MaxLength(100)]
     public string Name { get; private set; } = "";
-
+    [MaxLength(1000)]
     public string? Description { get; private set;} = "";
     [Required(ErrorMessage = "Price is Required")]
-    public double Price { get; private set; } = 0;
+    public decimal Price { get; private set; } = 0;
     [MaxLength(1000)]
     public string? ImageUrl { get; private set; } = "";
     [MaxLength(60)]
@@ -21,10 +21,11 @@ public class Product
     public string? AffiliateLink { get; private set; }
     public bool IsActive { get; private set; } = true;
     // Construtor privado para Entity Framework
+    public int Stock { get; set; }
     private Product() { }
 
     // Construtor principal
-    public Product(string name, string? description, double price, string? imageUrl, string? category)
+    public Product(string name, string? description, decimal price, string? imageUrl, string? category, int stock, bool isActive)
     {
         Id = Guid.NewGuid(); 
         SetName(name);
@@ -32,6 +33,8 @@ public class Product
         SetPrice(price);
         SetImage(imageUrl);
         SetCategory(category);
+        SetStock(stock);
+        SetActive(isActive && stock > 0);
     }
 
     public void SetName(string name)
@@ -46,7 +49,7 @@ public class Product
         Description = description;
     }
 
-    public void SetPrice(double price)
+    public void SetPrice(decimal price)
     {
         if (price < 0)
             throw new ArgumentException("The price must be higher than zero.");
@@ -60,7 +63,7 @@ public class Product
     }
 
     // Método para atualizar várias propriedades de uma vez
-    public void Update(string name, string description, double price, string imageUrl)
+    public void Update(string name, string description, decimal price, string imageUrl)
     {
         SetName(name);
         SetDescription(description);
@@ -83,6 +86,19 @@ public class Product
 
     public void SetActive(bool isActive)
     {
+        if (isActive && Stock == 0)
+            throw new InvalidOperationException("Um produto sem estoque não pode ser ativado.");
+
         IsActive = isActive;
+    }
+
+    public void SetStock(int stock)
+    {
+        if (stock < 0)
+            throw new ArgumentException("Stock cannot be negative.");
+
+        Stock = stock;
+        if (stock == 0)
+            IsActive = false;
     }
 }

@@ -1,35 +1,46 @@
 services:
+  db:
+    image: mysql:8.0.37
+    environment:
+      MYSQL_ROOT_PASSWORD: root-local-demo
+      MYSQL_DATABASE: ecommerce
+      MYSQL_USER: ecommerce
+      MYSQL_PASSWORD: banco-local-demo
+    ports:
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
   app:
     build:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "7069:7069"
+      - "127.0.0.1:5000:5000"
     environment:
-      - Jwt__JWT_KEY=${JWT_KEY}
-      - ClientId=${ClientId}
-      - ClientSecret=${ClientSecret}
-      - DB_HOST=${DB_HOST}  
-      - DB_PORT=${DB_PORT}
-      - DB_USER=${DB_USER}
-      - DB_PASSWORD=${DB_PASSWORD}
-      - DB=${DB}
-
-  db:
-    image: mysql:8.0.37
-    environment:
-      MYSQL_ROOT_PASSWORD: ${LOCAL_PASSWORD}
-      MYSQL_DATABASE: ${DB}
-      MYSQL_USER: ${DB_USER}
-      MYSQL_PASSWORD: ${DB_PASSWORD}  
-      EFI_CERT_PATH: "/app/lardocear-dotnet/producao-719089-ecommerceapi.p12"
-      EFI_CERT_PASSWORD: "sua_senha"
-    ports:
-      - "13331:13331"
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:5000
+      Payment__Provider: Simulation
+      Database__ApplyMigrations: "true"
+      ConnectionStrings__LocalConnection: >-
+        Server=db;Port=3306;Database=ecommerce;User ID=ecommerce;Password=banco-local-demo;SslMode=None;AllowPublicKeyRetrieval=True
+      Jwt__JWT_KEY: chave-publica-apenas-para-demonstracao-local-2026
+      InitialAdmin__Email: admin@localhost.test
+      InitialAdmin__Password: admin-local-demo
+      InitialAdmin__Name: Administrador Docker
+    depends_on:
+      db:
+        condition: service_healthy
     volumes:
-      - db_data:/var/lib/mysql
-      - /home/ubuntudev/programming/lardocear-dotnet/producao-719089-ecommerceapi.p12:ro
+      - app_keys:/root/.aspnet/DataProtection-Keys
+    restart: unless-stopped
 
 volumes:
   db_data:
-  
+  app_keys:
