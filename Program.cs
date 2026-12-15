@@ -24,8 +24,6 @@ namespace EcommerceApi
             // Configuração de URL
             builder.WebHost.UseUrls("http://+:5000");
 
-            var jwtKey = builder.Configuration["Jwt:JWT_KEY"];
-
             // Seleciona o banco conforme o ambiente da aplicação.
             var connectionStringName = builder.Environment.IsDevelopment()
                 ? "LocalConnection"
@@ -34,13 +32,14 @@ namespace EcommerceApi
                     : throw new InvalidOperationException(
                         $"Não há connection string configurada para o ambiente '{builder.Environment.EnvironmentName}'.");
 
-            var connectionString = builder.Configuration.GetConnectionString(connectionStringName)
-                ?? throw new InvalidOperationException(
-                    $"A connection string '{connectionStringName}' não foi configurada.");
-
             // Configuração do DbContext
             builder.Services.AddDbContext<AppDbContext>(options =>
-                options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString)));
+            {
+                var connectionString = builder.Configuration.GetConnectionString(connectionStringName)
+                    ?? throw new InvalidOperationException(
+                        $"A connection string '{connectionStringName}' não foi configurada.");
+                options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString));
+            });
 
             // Serviços básicos da API
             builder.Services.AddControllers();
@@ -72,11 +71,6 @@ namespace EcommerceApi
                     }
                 });
             });
-
-            if (!SimulationSettings.IsEnabled(builder.Environment, builder.Configuration))
-            {
-                throw new InvalidOperationException("Configure Payment:Provider=Simulation em Development. Para demonstração em Production, configure também Payment:AllowSimulationInProduction=true. Nenhum pagamento real está disponível.");
-            }
 
             builder.Services.AddScoped<IPixPaymentService, SimulatedPixPaymentService>();
 
@@ -111,6 +105,7 @@ namespace EcommerceApi
             builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 .AddJwtBearer(options =>
                 {
+                    var jwtKey = builder.Configuration["Jwt:JWT_KEY"];
                     if (string.IsNullOrEmpty(jwtKey))
                     {
                         throw new ArgumentException("JWT key is null or empty");
@@ -144,6 +139,11 @@ namespace EcommerceApi
             
             // Construa a aplicação
             var app = builder.Build();
+
+            if (!SimulationSettings.IsEnabled(builder.Environment, builder.Configuration))
+            {
+                throw new InvalidOperationException("Configure Payment:Provider=Simulation em Development. Para demonstração em Production, configure também Payment:AllowSimulationInProduction=true. Nenhum pagamento real está disponível.");
+            }
 
             // Inicializar roles no banco de dados
             using (var scope = app.Services.CreateScope())
