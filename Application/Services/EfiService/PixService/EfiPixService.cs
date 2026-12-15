@@ -7,10 +7,10 @@ using System.Text.Json;
     private readonly HttpClient _httpClient;
     private readonly string _apiUrl = "https://pix.api.efipay.com.br/v2/cob";
 
-    public EfiPixService(string accessToken)
+    public EfiPixService(string accessToken, EfiAuthService authService)
     {
         // Usando o método reutilizável para criar o HttpClient
-        _httpClient = EfiAuthService.CreateHttpClient(accessToken);
+        _httpClient = authService.CreateHttpClient(accessToken);
     }
 
     public void Dispose()

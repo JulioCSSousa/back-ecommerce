@@ -1,6 +1,12 @@
 bin/
 obj/
 .vs/
+TestResults/
 .env
+.env.*
 appsettings.json
-appsettings.Development.json
+appsettings.*.json
+*.p12
+*.pfx
+*.pem
+*.key

@@ -1,0 +1,17 @@
+{
+  "ConnectionStrings": {
+	"AivenConnection": "Server=<SERVIDOR_MYSQL>;Port=3306;Database=<BANCO>;User ID=<USUARIO_MYSQL>;Password=<SENHA_MYSQL>;"
+  },
+  "Jwt": {
+	"JWT_KEY": "<CHAVE_JWT_FORTE_COM_PELO_MENOS_32_CARACTERES>"
+  },
+  "InitialAdmin": {
+	"Email": "<EMAIL_ADMINISTRADOR>",
+	"Password": "<SENHA_ADMINISTRADOR>",
+	"Name": "Administrador"
+  },
+  "Payment": {
+	"Provider": "Simulation",
+	"AllowSimulationInProduction": false
+  }
+}

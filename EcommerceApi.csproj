@@ -10,7 +10,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="DotNetEnv" Version="3.1.1" />
     <PackageReference Include="EfiPay" Version="1.0.2" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.0" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="8.0.0" />
@@ -25,13 +24,17 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Models\Dto\Products\Response\" />
+    <Folder Include="Api\ApiModels\Common\" />
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Remove="Models\**" />
     <Compile Remove="SecurityTest\**" />
+    <Content Remove="Models\**" />
     <Content Remove="SecurityTest\**" />
+    <EmbeddedResource Remove="Models\**" />
     <EmbeddedResource Remove="SecurityTest\**" />
+    <None Remove="Models\**" />
     <None Remove="SecurityTest\**" />
   </ItemGroup>
 

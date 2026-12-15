@@ -24,7 +24,7 @@ public class PixController : ControllerBase
         try
         {
             var accessToken = await _efiAuthService.GetAccessTokenAsync();
-            using var pixService = new EfiPixService(accessToken);
+            using var pixService = new EfiPixService(accessToken, _efiAuthService);
             var create = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ");
             var cpf = request.devedor.cpf?.Trim();
 
@@ -60,7 +60,7 @@ public class PixController : ControllerBase
     public async Task<IActionResult> GetCharges(string inicio, string fim)
     {
 
-        using var httpClient = EfiAuthService.CreateHttpClient(await _efiAuthService.GetAccessTokenAsync());
+        using var httpClient = _efiAuthService.CreateHttpClient(await _efiAuthService.GetAccessTokenAsync());
         var url = $"https://pix.api.efipay.com.br/v2/pix?inicio={inicio}&fim={fim}";
 
         try
@@ -85,7 +85,7 @@ public class PixController : ControllerBase
     [HttpPost("loc/create")]
     [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Admin")]
     public async Task<IActionResult> CreateLoc([FromBody] LocModel model){
-        using var httpClient = EfiAuthService.CreateHttpClient(await _efiAuthService.GetAccessTokenAsync());
+        using var httpClient = _efiAuthService.CreateHttpClient(await _efiAuthService.GetAccessTokenAsync());
 
         string url = "https://pix.api.efipay.com.br/v2/loc";
         try{
@@ -108,7 +108,7 @@ public class PixController : ControllerBase
     public async Task<IActionResult> GetLocs(string inicio, string fim)
     {
 
-        using var httpClient = EfiAuthService.CreateHttpClient(await _efiAuthService.GetAccessTokenAsync());
+        using var httpClient = _efiAuthService.CreateHttpClient(await _efiAuthService.GetAccessTokenAsync());
         var url = $"https://pix.api.efipay.com.br/v2/loc?inicio={inicio}&fim={fim}";
 
         try
@@ -135,7 +135,7 @@ public class PixController : ControllerBase
     public async Task<IActionResult> GetQrCode(string id)
     {
 
-        using var httpClient = EfiAuthService.CreateHttpClient(await _efiAuthService.GetAccessTokenAsync());
+        using var httpClient = _efiAuthService.CreateHttpClient(await _efiAuthService.GetAccessTokenAsync());
         var url = $"https://pix.api.efipay.com.br/v2/loc/{id}/qrcode";
 
         try

@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
-using DotNetEnv;
 using Microsoft.AspNetCore.DataProtection;
 using EcommerceApi.Application.Services.OrderServices;
 using EcommerceApi.Application.Services.Payment;

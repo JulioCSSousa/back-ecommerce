@@ -3,18 +3,18 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
-using DotNetEnv;
 
 public class EfiAuthService
 {
     private readonly HttpClient _httpClient;
+    private readonly IConfiguration _configuration;
 
-    public EfiAuthService()
+    public EfiAuthService(IConfiguration configuration)
     {
-        Env.Load(); // Carregar variáveis de ambiente
+        _configuration = configuration;
 
         // Carregar certificado reutilizando a função LoadCertificate
-        var certWithPrivateKey = LoadCertificate();
+        var certWithPrivateKey = LoadCertificate(_configuration);
 
         // Criar handler do HttpClient com o certificado
         var handler = new HttpClientHandler();
@@ -29,8 +29,8 @@ public class EfiAuthService
         {
             var authUrl = "https://pix.api.efipay.com.br/oauth/token";
 
-            string? clientId = Environment.GetEnvironmentVariable("ClientId");
-            string? clientSecret = Environment.GetEnvironmentVariable("ClientSecret");
+            string? clientId = _configuration["Efi:ClientId"];
+            string? clientSecret = _configuration["Efi:ClientSecret"];
 
             if (string.IsNullOrEmpty(clientId) || string.IsNullOrEmpty(clientSecret))
             {
@@ -67,14 +67,14 @@ public class EfiAuthService
         }
     }
 
-    public static X509Certificate2 LoadCertificate()
+    public static X509Certificate2 LoadCertificate(IConfiguration configuration)
     {
-        string? certPath = Environment.GetEnvironmentVariable("CERT_PATH");
-        string? keyPath = Environment.GetEnvironmentVariable("KEY_PATH");
+        string? certPath = configuration["Efi:CertPath"];
+        string? keyPath = configuration["Efi:KeyPath"];
 
         if (string.IsNullOrWhiteSpace(certPath) || string.IsNullOrWhiteSpace(keyPath))
         {
-            throw new Exception("Caminhos do certificado ou chave privada não definidos nas variáveis de ambiente.");
+            throw new InvalidOperationException("Configure Efi:CertPath e Efi:KeyPath para usar a integração Efí.");
         }
 
         if (!File.Exists(certPath) || !File.Exists(keyPath))
@@ -100,12 +100,10 @@ public class EfiAuthService
         return cert.CopyWithPrivateKey(privateKey);
     }
 
-    public static HttpClient CreateHttpClient(string accessToken)
+    public HttpClient CreateHttpClient(string accessToken)
     {
-        Env.Load();
-
         // Carregar o certificado reutilizando a função LoadCertificate
-        var certificate = LoadCertificate();
+        var certificate = LoadCertificate(_configuration);
 
         var handler = new HttpClientHandler();
         handler.ClientCertificates.Add(certificate);
