@@ -73,15 +73,9 @@ namespace EcommerceApi
                 });
             });
 
-            var paymentProvider = builder.Configuration["Payment:Provider"];
-            if (!string.Equals(paymentProvider, "Simulation", StringComparison.OrdinalIgnoreCase))
+            if (!SimulationSettings.IsEnabled(builder.Environment, builder.Configuration))
             {
-                throw new InvalidOperationException("Configure Payment:Provider=Simulation para usar o provedor Pix simulado em Development. Nenhum provedor de pagamento real está disponível para pedidos.");
-            }
-
-            if (!builder.Environment.IsDevelopment())
-            {
-                throw new InvalidOperationException("O provedor Pix simulado só pode ser selecionado no ambiente Development.");
+                throw new InvalidOperationException("Configure Payment:Provider=Simulation em Development. Para demonstração em Production, configure também Payment:AllowSimulationInProduction=true. Nenhum pagamento real está disponível.");
             }
 
             builder.Services.AddScoped<IPixPaymentService, SimulatedPixPaymentService>();

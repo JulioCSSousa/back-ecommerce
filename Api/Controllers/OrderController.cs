@@ -63,7 +63,6 @@ namespace EcommerceApi.Api.Controllers
         }
 
         [HttpPost("{orderId:guid}/simulated-payment/{pixTxId}/confirm")]
-        [Authorize(Roles = "Admin")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -72,7 +71,14 @@ namespace EcommerceApi.Api.Controllers
         public async Task<IActionResult> ConfirmSimulatedPayment(
             Guid orderId, string pixTxId, [FromServices] SimulatedPaymentConfirmationService confirmationService)
         {
-            var result = await confirmationService.ConfirmAsync(orderId, pixTxId);
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? User.FindFirstValue(JwtRegisteredClaimNames.Sub);
+            if (string.IsNullOrWhiteSpace(userId))
+            {
+                return Unauthorized();
+            }
+
+            var result = await confirmationService.ConfirmAsync(orderId, pixTxId, userId, User.IsInRole("Admin"));
             return result switch
             {
                 SimulatedPaymentConfirmationResult.Confirmed => NoContent(),

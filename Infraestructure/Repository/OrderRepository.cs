@@ -42,17 +42,18 @@ namespace EcommerceApi.Infraestructure.Repository
                 .FirstOrDefaultAsync(o => o.UserId == userId && o.IdempotencyKey == idempotencyKey);
         }
 
-        public Task<int> MarkPendingPaymentAsPaidAsync(Guid orderId, string pixTxId)
+        public Task<int> MarkPendingPaymentAsPaidAsync(Guid orderId, string pixTxId, string userId, bool isAdmin)
         {
             return _context.Orders
-                .Where(o => o.OrderId == orderId && o.PixTxId == pixTxId && o.Status == OrderStatus.PendingPayment)
+                .Where(o => o.OrderId == orderId && o.PixTxId == pixTxId && o.Status == OrderStatus.PendingPayment
+                    && (isAdmin || o.UserId == userId))
                 .ExecuteUpdateAsync(setters => setters.SetProperty(o => o.Status, OrderStatus.Paid));
         }
 
-        public Task<OrderStatus?> GetPaymentStatusAsync(Guid orderId, string pixTxId)
+        public Task<OrderStatus?> GetPaymentStatusAsync(Guid orderId, string pixTxId, string userId, bool isAdmin)
         {
             return _context.Orders.AsNoTracking()
-                .Where(o => o.OrderId == orderId && o.PixTxId == pixTxId)
+                .Where(o => o.OrderId == orderId && o.PixTxId == pixTxId && (isAdmin || o.UserId == userId))
                 .Select(o => (OrderStatus?)o.Status)
                 .FirstOrDefaultAsync();
         }

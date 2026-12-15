@@ -1,9 +1,12 @@
 using System.Reflection;
+using System.Security.Claims;
 using EcommerceApi.Api.Controllers;
 using EcommerceApi.Application.Services.Payment;
 using EcommerceApi.Domain.Models.Entities;
 using EcommerceApi.Infraestructure.Interfaces;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
@@ -21,8 +24,8 @@ public class SimulatedPaymentConfirmationTests
         var repository = new FakeOrderRepository(OrderStatus.PendingPayment, TxId);
         var service = CreateService(repository);
 
-        var first = await service.ConfirmAsync(OrderId, TxId);
-        var second = await service.ConfirmAsync(OrderId, TxId);
+        var first = await service.ConfirmAsync(OrderId, TxId, "owner", false);
+        var second = await service.ConfirmAsync(OrderId, TxId, "owner", false);
 
         Assert.That(first, Is.EqualTo(SimulatedPaymentConfirmationResult.Confirmed));
         Assert.That(second, Is.EqualTo(SimulatedPaymentConfirmationResult.Confirmed));
@@ -35,7 +38,7 @@ public class SimulatedPaymentConfirmationTests
     public async Task NonPendingOrdersCannotBeMarkedPaid(OrderStatus status)
     {
         var repository = new FakeOrderRepository(status, TxId);
-        var result = await CreateService(repository).ConfirmAsync(OrderId, TxId);
+        var result = await CreateService(repository).ConfirmAsync(OrderId, TxId, "owner", false);
 
         Assert.That(result, Is.EqualTo(SimulatedPaymentConfirmationResult.Conflict));
         Assert.That(repository.Status, Is.EqualTo(status));
@@ -48,36 +51,138 @@ public class SimulatedPaymentConfirmationTests
         var repository = new FakeOrderRepository(OrderStatus.PendingPayment, null);
         var service = CreateService(repository);
 
-        Assert.That(await service.ConfirmAsync(OrderId, TxId), Is.EqualTo(SimulatedPaymentConfirmationResult.NotFound));
-        Assert.That(await service.ConfirmAsync(OrderId, "wrong"), Is.EqualTo(SimulatedPaymentConfirmationResult.NotFound));
-        Assert.That(await service.ConfirmAsync(Guid.NewGuid(), TxId), Is.EqualTo(SimulatedPaymentConfirmationResult.NotFound));
+        Assert.That(await service.ConfirmAsync(OrderId, TxId, "owner", false), Is.EqualTo(SimulatedPaymentConfirmationResult.NotFound));
+        Assert.That(await service.ConfirmAsync(OrderId, "wrong", "owner", false), Is.EqualTo(SimulatedPaymentConfirmationResult.NotFound));
+        Assert.That(await service.ConfirmAsync(Guid.NewGuid(), TxId, "owner", false), Is.EqualTo(SimulatedPaymentConfirmationResult.NotFound));
         Assert.That(repository.Status, Is.EqualTo(OrderStatus.PendingPayment));
         Assert.That(repository.Updates, Is.Zero);
     }
 
     [Test]
-    public async Task ConfirmationIsDisabledOutsideDevelopmentOrForAnotherProvider()
+    public async Task ConfirmationIsDisabledWithoutExplicitProductionOptInOrForAnotherProvider()
     {
         var repository = new FakeOrderRepository(OrderStatus.PendingPayment, TxId);
         var production = new TestEnvironment { EnvironmentName = Environments.Production };
         var development = new TestEnvironment { EnvironmentName = Environments.Development };
-        var outsideDevelopment = new SimulatedPaymentConfirmationService(repository, production, Configuration("Simulation"));
+        var withoutOptIn = new SimulatedPaymentConfirmationService(repository, production, Configuration("Simulation"));
         var otherProvider = new SimulatedPaymentConfirmationService(repository, development, Configuration("Efi"));
 
-        Assert.That(await outsideDevelopment.ConfirmAsync(OrderId, TxId), Is.EqualTo(SimulatedPaymentConfirmationResult.NotFound));
-        Assert.That(await otherProvider.ConfirmAsync(OrderId, TxId), Is.EqualTo(SimulatedPaymentConfirmationResult.NotFound));
+        Assert.That(await withoutOptIn.ConfirmAsync(OrderId, TxId, "owner", false), Is.EqualTo(SimulatedPaymentConfirmationResult.NotFound));
+        Assert.That(await otherProvider.ConfirmAsync(OrderId, TxId, "owner", false), Is.EqualTo(SimulatedPaymentConfirmationResult.NotFound));
         Assert.That(repository.Calls, Is.Zero);
     }
 
     [Test]
-    public void ConfirmationEndpointRequiresAdmin()
+    public async Task ProductionOptInAllowsSimulatedChargeAndConfirmation()
+    {
+        var repository = new FakeOrderRepository(OrderStatus.PendingPayment, TxId);
+        var production = new TestEnvironment { EnvironmentName = Environments.Production };
+        var configuration = Configuration("Simulation", "true");
+        var paymentService = new SimulatedPixPaymentService(production, configuration);
+        var confirmation = new SimulatedPaymentConfirmationService(repository, production, configuration);
+
+        var charge = await paymentService.CreateOrGetOrderChargeAsync(OrderId, 50m);
+        var result = await confirmation.ConfirmAsync(OrderId, charge.TxId, "owner", false);
+
+        Assert.That(charge.TxId, Is.EqualTo(TxId));
+        Assert.That(charge.CopyPasteCode, Does.Contain("SIMULACAO-NAO-PAGAVEL"));
+        Assert.That(charge.QrCodeImage, Does.StartWith("data:image/svg+xml;base64,"));
+        Assert.That(result, Is.EqualTo(SimulatedPaymentConfirmationResult.Confirmed));
+        Assert.That(repository.Status, Is.EqualTo(OrderStatus.Paid));
+    }
+
+    [TestCase(null, "Simulation", false)]
+    [TestCase("false", "Simulation", false)]
+    [TestCase("invalid", "Simulation", false)]
+    [TestCase("true", "Efi", false)]
+    [TestCase("true", "Simulation", true)]
+    public void ProductionRequiresBothSimulationProviderAndExplicitOptIn(string? optIn, string provider, bool expected)
+    {
+        var environment = new TestEnvironment { EnvironmentName = Environments.Production };
+        var configuration = Configuration(provider, optIn);
+        Assert.That(SimulationSettings.IsEnabled(environment, configuration), Is.EqualTo(expected));
+        if (!expected)
+        {
+            Assert.Throws<InvalidOperationException>(() => new SimulatedPixPaymentService(environment, configuration));
+        }
+    }
+
+    [Test]
+    public void NonProductionNonDevelopmentEnvironmentRemainsDisabled()
+    {
+        var environment = new TestEnvironment { EnvironmentName = "Staging" };
+        Assert.That(SimulationSettings.IsEnabled(environment, Configuration("Simulation", "true")), Is.False);
+    }
+
+    [TestCase(OrderStatus.PendingPayment)]
+    [TestCase(OrderStatus.Paid)]
+    [TestCase(OrderStatus.Cancelled)]
+    public async Task AnotherCustomerCannotConfirmOrSeePaymentStatus(OrderStatus status)
+    {
+        var repository = new FakeOrderRepository(status, TxId);
+        var result = await CreateService(repository).ConfirmAsync(OrderId, TxId, "other", false);
+
+        Assert.That(result, Is.EqualTo(SimulatedPaymentConfirmationResult.NotFound));
+        Assert.That(repository.Status, Is.EqualTo(status));
+        Assert.That(repository.Updates, Is.Zero);
+    }
+
+    [Test]
+    public async Task AdministratorCanConfirmAnotherUsersOrder()
+    {
+        var repository = new FakeOrderRepository(OrderStatus.PendingPayment, TxId);
+        var result = await CreateService(repository).ConfirmAsync(OrderId, TxId, "admin", true);
+
+        Assert.That(result, Is.EqualTo(SimulatedPaymentConfirmationResult.Confirmed));
+        Assert.That(repository.Status, Is.EqualTo(OrderStatus.Paid));
+    }
+
+    [Test]
+    public void ConfirmationEndpointRequiresAuthenticationWithoutAdminRole()
     {
         var controllerAuthorization = typeof(OrderController).GetCustomAttribute<AuthorizeAttribute>();
         var method = typeof(OrderController).GetMethod(nameof(OrderController.ConfirmSimulatedPayment));
         var methodAuthorization = method!.GetCustomAttribute<AuthorizeAttribute>();
 
         Assert.That(controllerAuthorization, Is.Not.Null);
-        Assert.That(methodAuthorization?.Roles, Is.EqualTo("Admin"));
+        Assert.That(methodAuthorization?.Roles, Is.Null);
+    }
+
+    [TestCase("owner", false, typeof(NoContentResult))]
+    [TestCase("other", false, typeof(NotFoundResult))]
+    [TestCase("admin", true, typeof(NoContentResult))]
+    public async Task ControllerUsesAuthenticatedIdentityForConfirmation(string userId, bool isAdmin, Type expectedResult)
+    {
+        var repository = new FakeOrderRepository(OrderStatus.PendingPayment, TxId);
+        var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, userId) };
+        if (isAdmin) claims.Add(new Claim(ClaimTypes.Role, "Admin"));
+        var controller = new OrderController(null!)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Test")) }
+            }
+        };
+
+        var result = await controller.ConfirmSimulatedPayment(OrderId, TxId, CreateService(repository));
+
+        Assert.That(result, Is.TypeOf(expectedResult));
+        Assert.That(repository.Status, Is.EqualTo(userId == "other" ? OrderStatus.PendingPayment : OrderStatus.Paid));
+    }
+
+    [Test]
+    public async Task ControllerRejectsMissingUserIdentity()
+    {
+        var repository = new FakeOrderRepository(OrderStatus.PendingPayment, TxId);
+        var controller = new OrderController(null!)
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
+        };
+
+        var result = await controller.ConfirmSimulatedPayment(OrderId, TxId, CreateService(repository));
+
+        Assert.That(result, Is.TypeOf<UnauthorizedResult>());
+        Assert.That(repository.Calls, Is.Zero);
     }
 
     private static SimulatedPaymentConfirmationService CreateService(FakeOrderRepository repository)
@@ -86,8 +191,12 @@ public class SimulatedPaymentConfirmationTests
         return new SimulatedPaymentConfirmationService(repository, environment, Configuration("Simulation"));
     }
 
-    private static IConfiguration Configuration(string provider) => new ConfigurationBuilder()
-        .AddInMemoryCollection(new Dictionary<string, string?> { ["Payment:Provider"] = provider })
+    private static IConfiguration Configuration(string provider, string? productionOptIn = null) => new ConfigurationBuilder()
+        .AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Payment:Provider"] = provider,
+            ["Payment:AllowSimulationInProduction"] = productionOptIn
+        })
         .Build();
 
     private sealed class TestEnvironment : IHostEnvironment
@@ -111,10 +220,10 @@ public class SimulatedPaymentConfirmationTests
             _txId = txId;
         }
 
-        public Task<int> MarkPendingPaymentAsPaidAsync(Guid orderId, string pixTxId)
+        public Task<int> MarkPendingPaymentAsPaidAsync(Guid orderId, string pixTxId, string userId, bool isAdmin)
         {
             Calls++;
-            if (orderId != OrderId || _txId != pixTxId || Status != OrderStatus.PendingPayment)
+            if (orderId != OrderId || _txId != pixTxId || Status != OrderStatus.PendingPayment || (!isAdmin && userId != "owner"))
                 return Task.FromResult(0);
 
             Status = OrderStatus.Paid;
@@ -122,10 +231,10 @@ public class SimulatedPaymentConfirmationTests
             return Task.FromResult(1);
         }
 
-        public Task<OrderStatus?> GetPaymentStatusAsync(Guid orderId, string pixTxId)
+        public Task<OrderStatus?> GetPaymentStatusAsync(Guid orderId, string pixTxId, string userId, bool isAdmin)
         {
             Calls++;
-            return Task.FromResult<OrderStatus?>(orderId == OrderId && _txId == pixTxId ? Status : null);
+            return Task.FromResult<OrderStatus?>(orderId == OrderId && _txId == pixTxId && (isAdmin || userId == "owner") ? Status : null);
         }
 
         public Task<Order?> GetByIdAsync(Guid orderId) => throw new NotSupportedException();

@@ -7,22 +7,23 @@ namespace EcommerceApi.Application.Services.Payment;
 public sealed class SimulatedPixPaymentService : IPixPaymentService
 {
     private readonly IHostEnvironment _environment;
+    private readonly IConfiguration _configuration;
 
-    public SimulatedPixPaymentService(IHostEnvironment environment)
+    public SimulatedPixPaymentService(IHostEnvironment environment, IConfiguration configuration)
     {
-        if (!environment.IsDevelopment())
-        {
-            throw new InvalidOperationException("O provedor Pix simulado só pode ser usado no ambiente Development.");
-        }
-
         _environment = environment;
+        _configuration = configuration;
+        if (!SimulationSettings.IsEnabled(_environment, _configuration))
+        {
+            throw new InvalidOperationException("O provedor Pix simulado não está habilitado para este ambiente.");
+        }
     }
 
     public Task<PixPaymentDetails> CreateOrGetOrderChargeAsync(Guid orderId, decimal amount)
     {
-        if (!_environment.IsDevelopment())
+        if (!SimulationSettings.IsEnabled(_environment, _configuration))
         {
-            throw new InvalidOperationException("O provedor Pix simulado só pode ser usado no ambiente Development.");
+            throw new InvalidOperationException("O provedor Pix simulado não está habilitado para este ambiente.");
         }
 
         if (orderId == Guid.Empty)
