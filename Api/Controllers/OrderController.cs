@@ -49,7 +49,7 @@ namespace EcommerceApi.Api.Controllers
             {
                 return Unauthorized();
             }
-            var order = await _orderService.GetByIdAsync(userId, orderId);
+            var order = await _orderService.GetByIdAsync(userId, orderId, User.IsInRole("Admin"));
             if (order == null)
             {
                 return NotFound(new ProblemDetails

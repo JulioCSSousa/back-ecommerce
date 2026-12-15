@@ -208,16 +208,16 @@ namespace EcommerceApi.Application.Services.OrderServices
             };
         }
 
-         public async Task<OrderResponse?> GetByIdAsync(string userId, Guid orderId)
-        {
-            var order = await _orderRepository.GetByIdAsync(orderId);
-            if (order == null)
-            {
-                return null;
-            }
-            return MapToResponse(order);
-        }
-        public async Task<IEnumerable<OrderResponse>> GetAllAsync()
+         public async Task<OrderResponse?> GetByIdAsync(string userId, Guid orderId, bool isAdmin)
+         {
+             var order = await _orderRepository.GetByIdAsync(orderId);
+             if (order == null || (!isAdmin && order.UserId != userId))
+             {
+                 return null;
+             }
+             return MapToResponse(order);
+         }
+         public async Task<IEnumerable<OrderResponse>> GetAllAsync()
         {
             var orders = await _orderRepository.GetAllAsync();
             return orders.Select(order => MapToResponse(order)).ToList();

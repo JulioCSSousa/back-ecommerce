@@ -80,10 +80,39 @@ public class OrderApiIntegrationTests
         Xunit.Assert.False(savedProduct.IsActive);
     }
 
-    private static HttpClient AuthorizedClient(TestApiFactory factory, string userId)
+    [Fact]
+    public async Task GetOrderByIdAllowsOwnerAndAdminButNotAnotherCustomer()
+    {
+        using var factory = new TestApiFactory();
+        using var owner = AuthorizedClient(factory, "customer");
+        using var other = AuthorizedClient(factory, "other");
+        using var admin = AuthorizedClient(factory, "admin", "Admin");
+        using var anonymous = factory.CreateClient();
+        var product = await factory.AddProductAsync(1);
+        var created = await owner.PostAsJsonAsync("/api/orders", new { idempotencyKey = "get-order", items = new[] { new { productId = product, quantity = 1 } } });
+        Xunit.Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var order = await created.Content.ReadFromJsonAsync<OrderResponse>();
+        Xunit.Assert.NotNull(order);
+        var path = $"/api/orders/{order!.OrderId}";
+
+        var ownerResponse = await owner.GetAsync(path);
+        Xunit.Assert.Equal(HttpStatusCode.OK, ownerResponse.StatusCode);
+        var ownerOrder = await ownerResponse.Content.ReadFromJsonAsync<OrderResponse>();
+        Xunit.Assert.Equal(order.OrderId, ownerOrder!.OrderId);
+        Xunit.Assert.Equal("customer", ownerOrder.UserId);
+        Xunit.Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync(path)).StatusCode);
+        var adminResponse = await admin.GetAsync(path);
+        Xunit.Assert.Equal(HttpStatusCode.OK, adminResponse.StatusCode);
+        var adminOrder = await adminResponse.Content.ReadFromJsonAsync<OrderResponse>();
+        Xunit.Assert.Equal(order.OrderId, adminOrder!.OrderId);
+        Xunit.Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(path)).StatusCode);
+        Xunit.Assert.Equal(HttpStatusCode.NotFound, (await owner.GetAsync($"/api/orders/{Guid.NewGuid()}")).StatusCode);
+    }
+
+    private static HttpClient AuthorizedClient(TestApiFactory factory, string userId, string role = "Cliente")
     {
         var client = factory.CreateClient();
-        var token = new JwtSecurityToken(claims: new[] { new Claim("sub", userId), new Claim("role", "Cliente") }, expires: DateTime.UtcNow.AddMinutes(5), signingCredentials: new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(Key)), SecurityAlgorithms.HmacSha256));
+        var token = new JwtSecurityToken(claims: new[] { new Claim("sub", userId), new Claim("role", role) }, expires: DateTime.UtcNow.AddMinutes(5), signingCredentials: new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(Key)), SecurityAlgorithms.HmacSha256));
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", new JwtSecurityTokenHandler().WriteToken(token));
         return client;
     }
