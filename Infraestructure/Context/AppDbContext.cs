@@ -16,6 +16,9 @@ using Microsoft.EntityFrameworkCore;
         {
             base.OnModelCreating(modelBuilder);
 
+            modelBuilder.Entity<Product>().Property(product => product.Name).HasColumnType("longtext");
+            modelBuilder.Entity<Product>().Property(product => product.Description).HasColumnType("longtext");
+
             modelBuilder.Entity<Order>()
                 .HasIndex(order => new { order.UserId, order.IdempotencyKey })
                 .IsUnique();
