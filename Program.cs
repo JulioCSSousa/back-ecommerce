@@ -140,6 +140,13 @@ namespace EcommerceApi
             // Construa a aplicação
             var app = builder.Build();
 
+            if (builder.Configuration.GetValue<bool>("Database:ApplyMigrations"))
+            {
+                using var migrationScope = app.Services.CreateScope();
+                var dbContext = migrationScope.ServiceProvider.GetRequiredService<AppDbContext>();
+                await dbContext.Database.MigrateAsync();
+            }
+
             if (!SimulationSettings.IsEnabled(builder.Environment, builder.Configuration))
             {
                 throw new InvalidOperationException("Configure Payment:Provider=Simulation em Development. Para demonstração em Production, configure também Payment:AllowSimulationInProduction=true. Nenhum pagamento real está disponível.");
